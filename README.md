@@ -32,7 +32,18 @@ A **GeoNexo** é uma proposta de visualizador interativo com IA para **estimar l
 
 ## 🚀 Estado do projeto
 
-> **Em desenvolvimento — MVP para a grande final do Hack IA++.** Este repositório foi inicializado com documentação e planejamento. As funcionalidades abaixo são **metas de implementação**, não recursos já disponíveis. Links de demonstração, resultados experimentais e instruções executáveis serão adicionados após implementação e testes.
+> **Em desenvolvimento — MVP para a grande final do Hack IA++.** A interface Streamlit consome o serviço FastAPI do repositório [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend). O backend concentra ingestão, baseline, IA, métricas, incerteza e alertas; este repositório concentra seleção, navegação e visualização.
+
+### Execução local
+
+Inicie o backend conforme o [guia de execução](https://github.com/LuisFelipeRC1/geonexo-backend#execução-local). Em outro terminal:
+
+```bash
+python -m pip install -r requirements.txt
+GEONEXO_API_URL=http://localhost:8000 streamlit run app.py
+```
+
+No PowerShell, configure `$env:GEONEXO_API_URL="http://localhost:8000"` antes de iniciar o Streamlit. O frontend não inicia processamento quando o backend está indisponível; apresenta uma mensagem de conexão.
 
 O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
 
@@ -50,7 +61,7 @@ O foco é uma experiência **funcional, interativa, publicada e acessível sem l
 
 ## 🗃️ Dados e referências
 
-Fonte prioritária a inspecionar: [Petrobras — WAID (Wellbore Acoustic Image Database)](https://github.com/petrobras/waid).
+Fonte de dados: [Petrobras — WAID (Wellbore Acoustic Image Database)](https://github.com/petrobras/waid), servida pelo backend. Veja o [contrato versionado da API](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/API_CONTRACT.md) e a [atribuição/licença da amostra](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/DATA.md).
 
 Referência de visualização: [ImageLogViewer](https://github.com/Rodrigo-P/ImageLogViewer).
 
@@ -63,9 +74,9 @@ Antes de incorporar dados, pesos ou código de terceiros, confirmar estrutura, l
 - Evitar vazamento entre treino, validação e teste; quando possível, separar por poço.
 - Não apresentar simulações, métricas fictícias ou scores arbitrários como resultados de modelos reais.
 
-## 🏗️ Arquitetura proposta
+## 🏗️ Arquitetura
 
-Para entregar rapidamente, a proposta inicial é **Python + Streamlit + Plotly** para a aplicação, com **NumPy/Pandas/OpenCV**, **PyTorch** para modelos e **scikit-learn** para detecção de padrões atípicos. O **Google Colab** é uma opção para treinamento e o **Streamlit Community Cloud ou Hugging Face Spaces** para hospedagem, sujeito à avaliação de disponibilidade e requisitos atuais.
+Frontend: **Python + Streamlit + Plotly**. Backend: **FastAPI + NumPy + OpenCV + PyTorch**. O **Google Colab** é opção para treinamento; deploy público ainda depende da configuração dos provedores.
 
 ```text
 Dados acústicos (WAID)
@@ -87,34 +98,31 @@ Leitura → limpeza → matriz profundidade × azimute → máscara de lacunas
                                           revisão por especialista
 ```
 
-**Decisão ainda em aberto:** confirmar se a solução ficará neste repositório único (aplicação Streamlit + IA) ou se haverá separação de frontend e serviço de inferência. O nome histórico `geonexo-frontend` não determina a arquitetura final.
+**Arquitetura em dois repositórios:** processamento e API estão em [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend); experiência do jurado fica neste repositório.
 
-## 🧰 Organização prevista
+## 🧰 Organização atual
 
 ```text
 geonexo-frontend/
-├── app/                 # interface e páginas (a implementar)
-├── geonexo/             # dados, inferência, métricas (a implementar)
-├── notebooks/           # treinamento e experimentos (a implementar)
-├── scripts/             # obtenção/preparação de dados (a implementar)
-├── tests/               # testes automatizados (a implementar)
-├── docs/                # metodologia, decisões e demonstração (a implementar)
-├── requirements.txt     # dependências (a definir)
-└── README.md
+├── app.py               # interface Streamlit
+├── geonexo/api_client.py # cliente HTTP fino; sem processamento científico
+├── tests/               # testes do cliente
+├── docs/                # guia de integração e demonstração
+└── requirements.txt     # dependências da interface
 ```
 
-> A árvore acima é **planejada**, não representa arquivos atualmente presentes no repositório.
+> O processamento de dados, inferência, métricas e contrato versionado estão no [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend). O frontend não replica essas responsabilidades.
 
 ## ✅ Critérios de aceite da grande final
 
-- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento.
-- [ ] Um jurado seleciona um exemplo real e navega por profundidade/azimute.
-- [ ] A reconstrução utiliza um modelo de IA real, com artefato e execução verificados.
-- [ ] É possível comparar original, máscara, reconstrução e incerteza.
-- [ ] Regiões atípicas aparecem como **alertas para revisão**, sem diagnósticos.
-- [ ] GeoNexo Lab permite criar lacunas artificiais e obter métricas efetivamente calculadas.
-- [ ] A aplicação sinaliza regiões de alta incerteza/abstenção.
-- [ ] Dados, métricas, limitações, licença e origem estão documentados.
+- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento (pendente de provedor; veja `PENDENCIAS_USUARIO.md`).
+- [x] Exemplo real WAID e navegação por intervalos consumidos pela API.
+- [x] Reconstrução executada por modelo treinado, preservação de pixels medidos verificada localmente.
+- [x] Comparação visual de original, reconstrução e incerteza.
+- [x] Regiões atípicas apresentadas como **alertas para revisão**, sem diagnósticos.
+- [x] GeoNexo Lab solicita máscaras e recebe métricas calculadas pelo backend.
+- [x] UI apresenta o score de incerteza e a abstenção retornados pelo backend; a incerteza ainda não é calibrada.
+- [x] Dados, métricas, limitações, licença e origem documentados nos dois repositórios.
 
 ## 🗺️ Roadmap e issues
 
