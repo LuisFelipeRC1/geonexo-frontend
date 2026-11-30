@@ -2,7 +2,9 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.cache/
 .streamlit/secrets.toml
+*.egg-info/
 data/raw/
 data/processed/
 *.pt

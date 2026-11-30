@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import tempfile
 from pathlib import Path
 
 from geonexo.data import WELLS, download_waid_sample, load_waid_sample
@@ -20,7 +19,7 @@ def resolve_model_config(secrets=None, environ=None) -> tuple[str, str, str | No
 
 
 def load_demo_catalog(cache_directory: str | Path | None = None):
-    cache_directory = Path(cache_directory or Path(tempfile.gettempdir()) / "geonexo-waid-cache")
+    cache_directory = Path(cache_directory or Path(__file__).resolve().parent / ".cache" / "waid")
     cache_directory.mkdir(parents=True, exist_ok=True)
     wells = {}
     for well_id, (_, prefix) in WELLS.items():

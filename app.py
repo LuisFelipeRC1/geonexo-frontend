@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import os
-import tempfile
+from pathlib import Path
+
+# Keep app caches inside this repository's runtime directory, outside Git.
+APP_CACHE = Path(__file__).resolve().parent / ".cache"
+os.environ.setdefault("HF_HOME", str(APP_CACHE / "huggingface"))
 
 import numpy as np
 import plotly.graph_objects as go
@@ -26,7 +30,7 @@ st.caption("Leitura assistida de imagem acústica · alertas para revisão espec
 
 @st.cache_resource(ttl=3600, show_spinner=False)
 def cached_catalog():
-    data_dir = os.getenv("GEONEXO_DATA_CACHE", os.path.join(tempfile.gettempdir(), "geonexo-waid-cache"))
+    data_dir = os.getenv("GEONEXO_DATA_CACHE", str(APP_CACHE / "waid"))
     return load_demo_catalog(data_dir)
 
 
