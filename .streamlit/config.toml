@@ -1,0 +1,4 @@
+[server]
+# The hosted app is immutable between Git deployments; file watching is unnecessary.
+# Disabling it also avoids Streamlit probing torch.classes as a namespace package.
+fileWatcherType = "none"

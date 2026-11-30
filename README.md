@@ -45,6 +45,8 @@ streamlit run app.py
 
 O app baixa as amostras WAID de uma revisão fixada e os pesos/metadata/métricas do Model Repo público `LuisFelipeRC/geonexo-models`. O `huggingface_hub` mantém arquivos em cache; o Streamlit mantém catálogo/modelo em cache de recursos. A revisão `main` é verificada a cada 30 minutos e a barra lateral tem um botão para verificar uma atualização na hora. Para um modelo privado, configure `HF_TOKEN` em Streamlit Secrets.
 
+No Community Cloud, `.streamlit/config.toml` desativa o file watcher, que não é necessário entre deploys e pode falhar ao inspecionar `torch.classes`. `pyarrow<25` acompanha o ajuste aplicado pelo Cloud para evitar a versão com falha conhecida em Python 3.14.
+
 O bundle atual está publicado em `LuisFelipeRC/geonexo-models`; veja [`PENDENCIAS_USUARIO.md`](PENDENCIAS_USUARIO.md) para o clique final de deploy.
 
 O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
