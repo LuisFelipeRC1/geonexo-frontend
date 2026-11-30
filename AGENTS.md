@@ -10,7 +10,7 @@ This repository owns the Streamlit user experience, navigation, accessibility, p
 
 ## Architecture and conventions
 
-- Python 3.12, Streamlit and Plotly.
+- Python 3.11–3.15, Streamlit and Plotly.
 - Use `geonexo/api_client.py` for backend requests; base URL is `GEONEXO_API_URL`.
 - Treat OpenAPI and backend `docs/API_CONTRACT.md` as the source of truth.
 - Display matrices as `[depth row][azimuth column]`; azimuth is sample index, not degrees.

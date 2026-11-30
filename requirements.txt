@@ -2,5 +2,5 @@ streamlit==1.45.1
 plotly==6.1.2
 pytest==8.4.1
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.7.1+cpu
-geonexo-engine @ git+https://github.com/LuisFelipeRC1/geonexo-backend.git@01b6edb72f1bc4f4c625fcf0889c111cd8c4970a
+torch==2.15.0+cpu
+geonexo-engine @ git+https://github.com/LuisFelipeRC1/geonexo-backend.git@ace72cd7412373904d67336cad298ab376867c04
