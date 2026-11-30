@@ -45,7 +45,7 @@ streamlit run app.py
 
 O app baixa as amostras WAID de uma revisão fixada e os pesos/metadata/métricas do Model Repo público `LuisFelipeRC/geonexo-models`. O `huggingface_hub` mantém arquivos em cache; o Streamlit mantém catálogo/modelo em cache de recursos. A revisão `main` é verificada a cada 30 minutos e a barra lateral tem um botão para verificar uma atualização na hora. Para um modelo privado, configure `HF_TOKEN` em Streamlit Secrets.
 
-O bundle ainda deve ser enviado ao Model Repo antes de a inferência funcionar no deploy. Veja [`PENDENCIAS_USUARIO.md`](PENDENCIAS_USUARIO.md) para o passo de upload autenticado e as instruções de deploy.
+O bundle atual está publicado em `LuisFelipeRC/geonexo-models`; veja [`PENDENCIAS_USUARIO.md`](PENDENCIAS_USUARIO.md) para o clique final de deploy.
 
 O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
 
@@ -117,7 +117,7 @@ geonexo-frontend/
 
 ## ✅ Critérios de aceite da grande final
 
-- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento (falta upload do bundle e clique Deploy; veja `PENDENCIAS_USUARIO.md`).
+- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento (bundle pronto; aguarda clique Deploy e validação pública; veja `PENDENCIAS_USUARIO.md`).
 - [x] Exemplo real WAID e navegação por intervalo no runtime Python.
 - [x] Reconstrução executada por modelo treinado, preservação de pixels medidos verificada localmente.
 - [x] Comparação visual de original, reconstrução e incerteza.

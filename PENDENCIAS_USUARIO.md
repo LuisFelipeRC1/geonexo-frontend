@@ -1,21 +1,9 @@
 # Pendências do usuário
 
-## Publicar o bundle v1 no Hugging Face
+## Clicar em Deploy no Streamlit Community Cloud
 
-**Status:** bundle preparado; falta autenticação para enviar os arquivos. O Model Repo público `LuisFelipeRC/geonexo-models` existe, mas está vazio além de `.gitattributes`. Não há token Hugging Face autenticado neste ambiente, então não enviei artefatos nem tentei contornar a autenticação.
+**Status:** versão integrada pronta e validada localmente; aguarda somente o clique de publicação do usuário. O bundle público `LuisFelipeRC/geonexo-models` já foi carregado e testado na revisão `c18d1a24d48373c64ee9c64f471e9a3510178787`.
 
-Depois que os commits forem enviados, no ambiente local onde está `geonexo-backend`:
+No Streamlit Community Cloud, selecione o repositório conectado `LuisFelipeRC1/geonexo-frontend`, branch `main`, arquivo `app.py`; defina o subdomínio `geonexo` para usar `geonexo.streamlit.app` e clique **Deploy**. O Community Cloud usa Python 3.12 por padrão. O app usa `GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models`, baixa/cacheia pesos, metadados e métricas e executa inferência em CPU no mesmo processo; não requer backend separado nem secrets enquanto o repo permanecer público.
 
-```powershell
-cd geonexo-backend
-python -m huggingface_hub.commands.huggingface_cli login
-python -m scripts.upload_model_to_hf
-```
-
-Use um token Hugging Face com permissão de escrita no prompt local. O script envia somente `geonexo_cnn_v1.pt`, `geonexo_cnn_v1.metadata.json`, `geonexo_cnn_v1.metrics.json` e o Model Card como `README.md`. O token fica no armazenamento local do Hugging Face CLI; não o cole no chat. Não há serviço pago neste fluxo.
-
-## Clicar em Deploy no Streamlit
-
-Depois de confirmar os quatro arquivos na aba Files do Model Repo, selecione no Streamlit Community Cloud o repositório já conectado `LuisFelipeRC1/geonexo-frontend`, branch `main`, arquivo `app.py`; defina o subdomínio `geonexo` para usar `geonexo.streamlit.app` e clique **Deploy**. O Community Cloud usa Python 3.12 por padrão. O app usa por padrão `GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models`; não precisa de token se o Model Repo permanecer público. O app verifica a revisão `main`, baixa e mantém os pesos no cache Hugging Face e executa a inferência CPU dentro do próprio Streamlit. Não é necessário publicar nem configurar um backend separado.
-
-Se o modelo passar a privado, configure `HF_TOKEN` em Streamlit Secrets. Não configure nem contrate inferência paga ou hospedagem paga.
+Não configure nem contrate inferência, GPU ou hospedagem pagas. Após o deploy, valide o log de inicialização e selecione “IA e incerteza” e “GeoNexo Lab”.

@@ -7,4 +7,5 @@ Atualizado em 2026-11-30.
 - Atualização pode ser verificada pelo botão na barra lateral; branch `main` é revalidada pelo cache a cada 30 minutos.
 - UI permite selecionar poço/intervalo, visualizar camadas, explorar candidatos e executar GeoNexo Lab.
 - Testes de configuração/cache de catálogo e workflow CI adicionados.
-- Streamlit conectado pelo usuário; ainda falta upload autenticado do bundle e clique final em Deploy.
+- Bundle publicado e validado no Model Hub; app inicia com o modelo remoto e passou nos modos de inferência e Lab pelo AppTest.
+- Streamlit conectado pelo usuário; falta apenas clicar Deploy e validar a URL pública.
