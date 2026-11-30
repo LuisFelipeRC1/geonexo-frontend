@@ -8,5 +8,6 @@ data/processed/
 *.pt
 *.pth
 *.onnx
+*.egg-info/
 .pytest_cache/
 .ruff_cache/

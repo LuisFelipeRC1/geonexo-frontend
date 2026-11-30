@@ -10,7 +10,7 @@
 
 > **Nem toda lacuna pode ser preenchida. Toda incerteza pode ser mostrada.**
 
-[Projeto](#-o-projeto) · [MVP](#-escopo-do-mvp) · [Arquitetura](#-arquitetura-proposta) · [Roadmap](#-roadmap-e-issues) · [Equipe](#-equipe)
+[Projeto](#-o-projeto) · [MVP](#-escopo-do-mvp) · [Arquitetura](#-arquitetura) · [Roadmap](#-roadmap-e-issues) · [Equipe](#-equipe)
 
 </div>
 
@@ -32,18 +32,20 @@ A **GeoNexo** é uma proposta de visualizador interativo com IA para **estimar l
 
 ## 🚀 Estado do projeto
 
-> **Em desenvolvimento — MVP para a grande final do Hack IA++.** A interface Streamlit consome o serviço FastAPI do repositório [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend). O backend concentra ingestão, baseline, IA, métricas, incerteza e alertas; este repositório concentra seleção, navegação e visualização.
+> **MVP integrado para a grande final do Hack IA++.** O app Streamlit importa o pacote científico versionado do [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend), executando ingestão, baseline, IA, métricas, incerteza e alertas no mesmo processo em CPU. Não requer API FastAPI hospedada separadamente.
 
 ### Execução local
 
-Inicie o backend conforme o [guia de execução](https://github.com/LuisFelipeRC1/geonexo-backend#execução-local). Em outro terminal:
+Na raiz deste repositório:
 
 ```bash
 python -m pip install -r requirements.txt
-GEONEXO_API_URL=http://localhost:8000 streamlit run app.py
+streamlit run app.py
 ```
 
-No PowerShell, configure `$env:GEONEXO_API_URL="http://localhost:8000"` antes de iniciar o Streamlit. O frontend não inicia processamento quando o backend está indisponível; apresenta uma mensagem de conexão.
+O app baixa as amostras WAID de uma revisão fixada e os pesos/metadata/métricas do Model Repo público `LuisFelipeRC/geonexo-models`. O `huggingface_hub` mantém arquivos em cache; o Streamlit mantém catálogo/modelo em cache de recursos. A revisão `main` é verificada a cada 30 minutos e a barra lateral tem um botão para verificar uma atualização na hora. Para um modelo privado, configure `HF_TOKEN` em Streamlit Secrets.
+
+O bundle ainda deve ser enviado ao Model Repo antes de a inferência funcionar no deploy. Veja [`PENDENCIAS_USUARIO.md`](PENDENCIAS_USUARIO.md) para o passo de upload autenticado e as instruções de deploy.
 
 O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
 
@@ -61,7 +63,7 @@ O foco é uma experiência **funcional, interativa, publicada e acessível sem l
 
 ## 🗃️ Dados e referências
 
-Fonte de dados: [Petrobras — WAID (Wellbore Acoustic Image Database)](https://github.com/petrobras/waid), servida pelo backend. Veja o [contrato versionado da API](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/API_CONTRACT.md) e a [atribuição/licença da amostra](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/DATA.md).
+Fonte de dados: [Petrobras — WAID (Wellbore Acoustic Image Database)](https://github.com/petrobras/waid), baixada diretamente de uma revisão fixada pelo runtime científico do backend. Veja [atribuição/licença e revisão](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/DATA.md), [resultados experimentais](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/VALIDATION.md) e [Model Card](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/MODEL_CARD.md).
 
 Referência de visualização: [ImageLogViewer](https://github.com/Rodrigo-P/ImageLogViewer).
 
@@ -76,7 +78,7 @@ Antes de incorporar dados, pesos ou código de terceiros, confirmar estrutura, l
 
 ## 🏗️ Arquitetura
 
-Frontend: **Python + Streamlit + Plotly**. Backend: **FastAPI + NumPy + OpenCV + PyTorch**. O **Google Colab** é opção para treinamento; deploy público ainda depende da configuração dos provedores.
+Interface: **Python + Streamlit + Plotly**. Runtime científico único: **NumPy + OpenCV + PyTorch CPU**, importado como pacote do repositório backend. O FastAPI permanece disponível para integração local, mas não é necessário ao app publicado. Treinamento ocorre fora do runtime e os artefatos são versionados no Hugging Face.
 
 ```text
 Dados acústicos (WAID)
@@ -98,30 +100,30 @@ Leitura → limpeza → matriz profundidade × azimute → máscara de lacunas
                                           revisão por especialista
 ```
 
-**Arquitetura em dois repositórios:** processamento e API estão em [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend); experiência do jurado fica neste repositório.
+**Arquitetura em dois repositórios:** processamento científico fica em [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend); o Streamlit importa esse pacote e reúne UI + execução CPU no app publicado.
 
 ## 🧰 Organização atual
 
 ```text
 geonexo-frontend/
-├── app.py               # interface Streamlit
-├── geonexo/api_client.py # cliente HTTP fino; sem processamento científico
-├── tests/               # testes do cliente
-├── docs/                # guia de integração e demonstração
-└── requirements.txt     # dependências da interface
+├── app.py                 # UI Streamlit + chamada do runtime científico
+├── geonexo_frontend.py    # configuração do Model Hub e ingestão/cache WAID
+├── tests/                 # testes de configuração e cache de catálogo
+├── docs/                  # método, dados e demonstração
+└── requirements.txt       # runtime CPU e pacote científico do backend
 ```
 
-> O processamento de dados, inferência, métricas e contrato versionado estão no [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend). O frontend não replica essas responsabilidades.
+> O processamento de dados, inferência e métricas são implementados apenas no [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend), instalado como dependência Git com versão fixada. O frontend não replica esses algoritmos.
 
 ## ✅ Critérios de aceite da grande final
 
-- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento (pendente de provedor; veja `PENDENCIAS_USUARIO.md`).
-- [x] Exemplo real WAID e navegação por intervalos consumidos pela API.
+- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento (falta upload do bundle e clique Deploy; veja `PENDENCIAS_USUARIO.md`).
+- [x] Exemplo real WAID e navegação por intervalo no runtime Python.
 - [x] Reconstrução executada por modelo treinado, preservação de pixels medidos verificada localmente.
 - [x] Comparação visual de original, reconstrução e incerteza.
 - [x] Regiões atípicas apresentadas como **alertas para revisão**, sem diagnósticos.
-- [x] GeoNexo Lab solicita máscaras e recebe métricas calculadas pelo backend.
-- [x] UI apresenta o score de incerteza e a abstenção retornados pelo backend; a incerteza ainda não é calibrada.
+- [x] GeoNexo Lab envia máscaras ao runtime compartilhado e apresenta métricas calculadas pelo backend.
+- [x] UI apresenta score de incerteza e abstenção do backend; a incerteza ainda não é calibrada.
 - [x] Dados, métricas, limitações, licença e origem documentados nos dois repositórios.
 
 ## 🗺️ Roadmap e issues

@@ -2,10 +2,10 @@
 
 ## Ordem P0
 
-1. [x] Interface original × reconstrução × incerteza via API (#7; cálculo centralizado no backend).
-2. [x] Navegação por profundidade e fila de candidatos à revisão via API.
-3. [x] GeoNexo Lab envia máscara/seed ao backend e exibe as métricas retornadas (#9).
-4. [ ] Publicação pública do frontend e teste anônimo (#8; exige provedor conectado).
+1. [x] Interface original × reconstrução × incerteza usando o runtime científico compartilhado (#7).
+2. [x] Navegação por profundidade e fila de candidatos à revisão.
+3. [x] GeoNexo Lab calcula máscaras e métricas pelo runtime compartilhado (#9).
+4. [ ] Publicação pública do frontend e teste anônimo (#8; falta enviar bundle ao Model Repo e clicar Deploy).
 
 ## P1
 
