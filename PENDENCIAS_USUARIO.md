@@ -8,11 +8,11 @@ Depois que os commits forem enviados, no ambiente local onde está `geonexo-back
 
 ```powershell
 cd geonexo-backend
-hf auth login
+python -m huggingface_hub.commands.huggingface_cli login
 python -m scripts.upload_model_to_hf
 ```
 
-O script envia somente `geonexo_cnn_v1.pt`, `geonexo_cnn_v1.metadata.json`, `geonexo_cnn_v1.metrics.json` e o Model Card como `README.md`. O token fica no armazenamento local do Hugging Face CLI; não o cole no chat. Não há custo para upload/uso público do Hub neste fluxo.
+Use um token Hugging Face com permissão de escrita no prompt local. O script envia somente `geonexo_cnn_v1.pt`, `geonexo_cnn_v1.metadata.json`, `geonexo_cnn_v1.metrics.json` e o Model Card como `README.md`. O token fica no armazenamento local do Hugging Face CLI; não o cole no chat. Não há serviço pago neste fluxo.
 
 ## Clicar em Deploy no Streamlit
 
