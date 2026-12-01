@@ -59,3 +59,15 @@ Unidade confirmada no README oficial WAID, revisão f8926d060cac24cdee37563546db
 Validação: 27 testes backend e 11 frontend aprovados, Ruff/compileall aprovados. AppTest com dados reais passou em 16,51 s, incluindo expander técnico, mapas, nenhum erro aplicável em cobertura zero, um único reset em alertas, seleção/localização, máscaras e poços. Navegador Docker: títulos superiores e inferiores legíveis, sem grades nas lacunas; fila com sete marcadores numerados observada nos dois mapas, botão único de restauração. Verificação em largura 560 e desktop 1280. Publicação desta revisão a verificar após push. Pesos v1, sinais, limiares e orçamento R$0 preservados.
 
 Publicação final confirmada em 2026-12-01 em https://geonexo.streamlit.app/: títulos com folga acima das imagens, expander técnico fechado por padrão, sete marcadores numerados nos mapas original/anomalia e um único botão Restaurar imagens relacionadas. Texto do detector confirma azimute circular e profundidade não periódica. Bundle v1 permanece c18d1a24d483.
+
+## Evolução operacional — 2026-12-01
+
+Base preservada: 27 testes backend + 11 frontend passaram antes das mudanças. Nova suíte: 30 backend + 15 frontend, Ruff F e compileall aprovados. Wheel do motor construído e recurso da auditoria incluído. Contrato HTTP e algoritmos científicos sem alteração.
+
+`validate_app.py`: 15 experimentos reais (cinco poços × três máscaras) em três limiares, todos os módulos, pesquisa no acervo, imagem completa sem inferência, lacuna natural, observações/decisão, geração PDF, exportações e limiar zero sem erro aplicável. Mudança de política e contraste não repetiu a inferência (uma chamada). Execução final pontual: 16,64 s em Windows/Python 3.12 com caches locais; não é SLA do Cloud.
+
+Testes de exportação reabrem CSV/NPZ/JSON e conferem identidade, forma, máscaras e valores medidos. PDF reaberto para verificar texto, imagens, notas e limitações. Texto de fórmulas em CSV é neutralizado. Notas permanecem limitadas à sessão.
+
+Verificação visual real no Docker (1440×1000 e 1280×800): overview, navegação, seleção ANTILOPE-37 AMP09, reconstrução CPU com 261 mantidos/99 em aberto, zoom por arraste nos dois painéis, reset, fila com ausência/abstenção/desvio, observação salva e PDF preparado/baixado. O PDF baixado pelo navegador (`b895e13d555a9a3c`) tem quatro páginas e contém a observação e ID corretos; suas páginas foram renderizadas e inspecionadas. O exemplo AppTest com cobertura100% tem três páginas, também renderizadas e conferidas.
+
+Não se declara melhoria científica ou maturidade empresarial completa: os benefícios operacionais ainda exigem avaliação com especialistas. Limitações v1, escopo pequeno dos recortes e resultados desfavoráveis continuam documentados. Smoke público da nova revisão será registrado após integração.

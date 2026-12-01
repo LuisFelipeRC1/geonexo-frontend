@@ -5,7 +5,7 @@ fileWatcherType = "none"
 
 [theme]
 base = "light"
-primaryColor = "#26765d"
-backgroundColor = "#f4f7f5"
-secondaryBackgroundColor = "#e7efea"
-textColor = "#183b35"
+primaryColor = "#176348"
+backgroundColor = "#F5F7F6"
+secondaryBackgroundColor = "#E9F0EC"
+textColor = "#18352E"

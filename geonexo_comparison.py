@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 
-def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision="initial", reveal_original=True):
+def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision="initial", reveal_original=True, colorscale="Viridis"):
     """Four views of exactly the same cells with linked axes and a common value scale."""
     depth = np.asarray(depth, dtype=float)
     reference = np.asarray(lab["reference"], dtype=float)
@@ -62,11 +62,37 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
     fig.update_layout(
         height=820, margin=dict(l=65, r=80, t=90, b=65),
         paper_bgcolor="white", plot_bgcolor="#253b37",
-        coloraxis=dict(colorscale="Viridis", cmin=limits[0], cmax=limits[1],
+        coloraxis=dict(colorscale=colorscale, cmin=limits[0], cmax=limits[1],
                        colorbar=dict(title="AMP · dB", len=0.85, thickness=14)),
         showlegend=False, dragmode="zoom", uirevision=revision,
         font=dict(color="#23453c"), template="plotly_white",
     )
+    return fig
+
+
+def paired_figure(original, reviewed, depth, limits, revision="initial", abstained=None, colorscale="Viridis", focus=None, alerts=None):
+    """Operational comparison with shared axes, scale and reset lifecycle."""
+    left=image_figure(original,depth,"",limits,revision=revision,focus=focus,alerts=alerts)
+    right=image_figure(reviewed,depth,"",limits,revision=revision,focus=focus,abstained=abstained,alerts=alerts)
+    fig=make_subplots(rows=1,cols=2,shared_xaxes='all',shared_yaxes='all',horizontal_spacing=.13,
+                      subplot_titles=('Original · medido na fonte','Resultado · após política de revisão'))
+    for col,source in enumerate([left,right],1):
+        for trace in source.data:
+            if trace.type=='heatmap' and trace.showscale is not False:
+                trace.update(coloraxis='coloraxis')
+            fig.add_trace(trace,row=1,col=col)
+        for shape in source.layout.shapes:
+            fig.add_shape(shape,row=1,col=col)
+    for col in [1,2]:
+        fig.update_xaxes(range=left.layout.xaxis.range,autorange=False,showgrid=False,zeroline=False,
+                         title_text='Parede · índice',row=1,col=col)
+        fig.update_yaxes(range=left.layout.yaxis.range,autorange=False,showgrid=False,zeroline=False,
+                         title_text='Profundidade' if col==1 else None,row=1,col=col)
+    fig.layout.xaxis2.matches='x';fig.layout.yaxis2.matches='y'
+    fig.update_annotations(yshift=18,font=dict(size=13),yanchor='bottom')
+    fig.update_layout(height=500,margin=dict(l=65,r=70,t=85,b=55),paper_bgcolor='white',plot_bgcolor='#253b37',
+        coloraxis=dict(colorscale=colorscale,cmin=limits[0],cmax=limits[1],colorbar=dict(title='AMP · dB',thickness=12)),
+        uirevision=revision,dragmode='zoom',showlegend=False,template='plotly_white')
     return fig
 
 

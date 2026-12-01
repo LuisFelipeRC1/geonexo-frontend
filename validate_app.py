@@ -34,72 +34,70 @@ for well_id in WELLS:
             reports.append(report)
         results.append({'well':well_id,'mask':kind,'policies':reports})
         print(well_id,kind,'accepted:',[r['accepted'] for r in reports],flush=True)
+
 import geonexo.service as service
-original_evaluate=service.evaluate_interval
+original_analyze=service.analyze_interval
 calls=[]
-def counted_evaluate(*args,**kwargs):
+def counted(*args,**kwargs):
     calls.append(1)
-    return original_evaluate(*args,**kwargs)
-service.evaluate_interval=counted_evaluate
-app=AppTest.from_file('app.py',default_timeout=90).run()
-assert not app.exception, app.exception
-assert next(r for r in app.radio if r.label == 'Política de revisão').value == 'Maior cobertura'
-interaction_start=time.perf_counter()
-next(r for r in app.radio if r.label == 'Política de revisão').set_value('Mais revisão').run()
-interaction_seconds=time.perf_counter()-interaction_start
-assert not app.exception, app.exception
-assert '1,979' in app.metric[2].value, app.metric[2].value
-for toggle in app.toggle:
-    if toggle.label == 'Revelar o original guardado':
-        toggle.set_value(True).run()
-next(c for c in app.checkbox if c.label=='Carregar gráficos técnicos').set_value(True).run()
-next(c for c in app.checkbox if c.label=='Abrir mapas de erro e divergência').set_value(True).run()
-assert not app.exception, app.exception
-assert len(calls)==1, calls
-next(r for r in app.radio if r.label=='Política de revisão').set_value('Ajustar manualmente').run()
-next(s for s in app.slider if s.label=='Limiar do sinal para revisão').set_value(0.).run()
-assert not app.exception, app.exception
+    return original_analyze(*args,**kwargs)
+service.analyze_interval=counted
+app=AppTest.from_file('app.py',default_timeout=120).run()
+def clean():
+    assert not app.exception and not app.error, (app.exception,app.error)
+def module(name):
+    app.radio(key='module').set_value(name).run();clean()
+def button(label):
+    next(b for b in app.button if b.label==label).click().run();clean()
+def select(label,value):
+    next(s for s in app.selectbox if s.label==label).set_value(value).run();clean()
+clean()
+assert app.radio(key='module').value=='Visão geral'
+assert not calls
+module('Acervo de poços')
+next(t for t in app.text_input if t.label=='Pesquisar poço').set_value('ANTILOPE').run();clean()
+assert len(app.dataframe[0].value)==2
+button('Iniciar inspeção deste poço')
+assert app.radio(key='module').value=='Estação de análise'
+assert not calls
+assert not app.session_state['records'][app.session_state['selected_analysis']]['model']
+# Session inspection and export without inference.
+module('Relatórios');button('Preparar relatório PDF e matrizes')
+assert app.session_state['exports']['pdf'].startswith(b'%PDF')
+# Open genuine missing data and execute only once.
+module('Visão geral');button('Inspecionar lacuna natural')
+assert not calls
+button('Executar reconstrução')
+assert len(calls)==1
+snapshot=app.session_state['records'][app.session_state['selected_analysis']]
+assert snapshot['integrity']['missing']==360
+assert snapshot['integrity']['accepted']==261
+select('Contraste','P2–P98')
+next(r for r in app.radio if r.label=='Política de revisão').set_value('Maior cobertura').run();clean()
+assert len(calls)==1
+snapshot=app.session_state['records'][app.session_state['selected_analysis']]
+np.testing.assert_array_equal(snapshot['original'][np.isfinite(snapshot['original'])],snapshot['reconstruction'][np.isfinite(snapshot['original'])])
+button('Revisar regiões deste intervalo')
+assert app.radio(key='module').value=='Central de revisão'
+assert len([b for b in app.button if b.label=='Restaurar imagens relacionadas'])==1
+select('Situação da revisão','Revisado')
+next(t for t in app.text_area if t.label=='Observação').set_value('Inspeção de teste - exportar observação')
+next(t for t in app.text_area if t.label=='Decisão manual').set_value('Requer checagem independente')
+button('Salvar revisão na sessão')
+module('Relatórios');button('Preparar relatório PDF e matrizes')
+assert app.session_state['exports']['pdf'].startswith(b'%PDF')
+Path('output/pdf').mkdir(parents=True,exist_ok=True)
+Path('output/pdf/inspecao-validada.pdf').write_bytes(app.session_state['exports']['pdf'])
+module('Configurações e governança')
+module('Validação de modelos');button('Executar experimento')
+next(r for r in app.radio if r.label=='Política de revisão').set_value('Ajustar manualmente').run();clean()
+next(sl for sl in app.slider if sl.label=='Limiar do sinal para revisão').set_value(0.).run();clean()
 assert app.metric[1].value=='0'
 assert 'Não aplicável' in str(app.table[0].value)
-assert 'Nenhuma estimativa' in str(app.info) or any('nenhuma estimativa' in i.value.lower() for i in app.info)
-for mode in ['Explorar imagem','IA e incerteza','Alertas','GeoNexo Lab']:
-    app.radio(key='workspace').set_value(mode).run()
-    assert not app.exception, (mode,app.exception)
-    print('UI',mode,'OK',flush=True)
-# Changing wells and masks through the actual form.
-next(s for s in app.selectbox if s.label == 'Poço').set_value('botorosa47')
-next(s for s in app.selectbox if s.label == 'Formato da lacuna').set_value('stripes')
-next(b for b in app.button if b.label=='Executar experimento').click().run()
-assert not app.exception, app.exception
-print('UI form BOTOROSA-47 / faixas OK',flush=True)
-# Genuine terminal gap, separate from synthetic experiments and without reference errors.
-app.radio(key='workspace').set_value('IA e incerteza').run()
-next(t for t in app.toggle if t.label=='Ver lacuna natural · ANTILOPE-37').set_value(True).run(timeout=120)
-assert not app.exception and not app.error, (app.exception,app.error)
-assert sum(int(m.value.replace(',','')) for m in app.metric)==360
-next(s for s in app.slider if s.label=='Limiar do sinal para revisão').set_value(0.).run()
-assert app.metric[0].value=='0' and app.metric[1].value=='360'
-next(s for s in app.slider if s.label=='Limiar do sinal para revisão').set_value(.3).run()
-assert not app.exception, app.exception
-print('Real terminal gap / threshold reuse OK',flush=True)
-# A fresh no-gap / alerts session must not request any weights.
-import streamlit as st
-import geonexo.model_hub as hub
-st.cache_resource.clear()
-def forbidden(*args,**kwargs):
-    raise AssertionError('Complete-image and alerts modes must not load weights')
-hub.download_model_bundle=forbidden
-for mode in ['IA e incerteza','Alertas']:
-    fresh=AppTest.from_file('app.py',default_timeout=60)
-    fresh.session_state['workspace']=mode
-    fresh.run()
-    assert not fresh.exception and not fresh.error, (mode,fresh.exception,fresh.error)
-    if mode=='Alertas':
-        assert len([b for b in fresh.button if b.label=='Restaurar imagens relacionadas'])==1
-        assert not any(b.label=='Restaurar imagem completa' for b in fresh.button)
-        next(s for s in fresh.selectbox if s.label=='Localizar alerta').set_value(1).run()
-        next(b for b in fresh.button if b.label=='Localizar na imagem').click().run()
-        assert not fresh.exception, fresh.exception
-    print('Fresh no-model session',mode,'OK',flush=True)
-Path('VALIDATION_RESULTS.json').write_text(json.dumps({'model_sha':bundle.commit_sha,'seconds':round(time.perf_counter()-started,2),'cached_policy_seconds':round(interaction_seconds,3),'lab_inferences_before_changing_interval':1,'experiments':results},indent=2),encoding='utf-8')
+next(c for c in app.checkbox if c.label=='Carregar gráficos técnicos').set_value(True).run();clean()
+next(c for c in app.checkbox if c.label=='Abrir mapas de erro e divergência').set_value(True).run();clean()
+assert len(calls)==1
+print('All seven modules, natural inference cache, notes, exports, validation and zero coverage OK',flush=True)
+Path('VALIDATION_RESULTS.json').write_text(json.dumps({'model_sha':bundle.commit_sha,'seconds':round(time.perf_counter()-started,2),
+    'natural_inferences_with_policy_and_contrast_changes':len(calls),'experiments':results},indent=2),encoding='utf-8')
 print('PASS',round(time.perf_counter()-started,2),'seconds',flush=True)
