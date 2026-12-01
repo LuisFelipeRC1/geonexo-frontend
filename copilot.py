@@ -15,6 +15,16 @@ SYSTEM = ("Você é o GeoNexo Copilot. Responda em português, somente com os in
           "A decisão final é do especialista.")
 
 
+def _setting(name, default=None):
+    value=os.environ.get(name)
+    if value:return value
+    try:
+        import streamlit as st
+        return st.secrets.get(name,default)
+    except FileNotFoundError:
+        return default
+
+
 def public_evidence(snapshot):
     """No matrices, notes, user files, or raw depths enter the remote payload."""
     well=snapshot.get('well_id')
@@ -63,7 +73,7 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
         return {'answer':'Copilot local: fonte não autorizada para envio externo. Analise os indicadores na estação.',
                 'evidence_ids':[],'focus_region':None,'limitations':['Dados próprios não enviados à API.'],'origin':'Síntese local'}
     fallback=local_answer(evidence,question,selected_id)
-    key=api_key or os.environ.get('GEMINI_API_KEY')
+    key=api_key or _setting('GEMINI_API_KEY')
     if not key:return fallback
     # Free text may contain an industrial secret. Transmit only a fixed intent.
     lowered=question.casefold()
@@ -77,7 +87,7 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
             from openai import OpenAI
             client_factory=OpenAI
         client=client_factory(api_key=key,base_url=GEMINI_ENDPOINT,timeout=12.0,max_retries=0)
-        reply=client.chat.completions.create(model=model or os.environ.get('GEMINI_MODEL',MODEL_DEFAULT),
+        reply=client.chat.completions.create(model=model or _setting('GEMINI_MODEL',MODEL_DEFAULT),
             messages=[{'role':'system','content':SYSTEM},
                       {'role':'user','content':json.dumps({'evidence':evidence,'selected_alert_id':selected_id,
                                                            'question':remote_question},ensure_ascii=False,allow_nan=False)}],
