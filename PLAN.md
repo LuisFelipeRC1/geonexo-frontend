@@ -16,8 +16,8 @@
 - [x] Identificação de versão/revisão e estratégia de arquitetura compatível.
 - [x] Validação de modelos preservando métricas, resultados desfavoráveis e cobertura zero.
 - [x] Testes automatizados, integração e navegador local; PDF renderizado.
-- [ ] PR frontend, CI e integração após validação.
-- [ ] Smoke test da nova aplicação pública e exportações no Cloud.
+- [x] PR frontend #14, CI aprovado e merge 3302238 após validação.
+- [x] Smoke público: estação natural, inferência CPU e download/conferência de PDF, CSV e JSON.
 
 ## P2 — não iniciado
 

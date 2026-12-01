@@ -10,6 +10,8 @@ Validação local: 30 testes backend e 16 frontend passaram, Ruff e compileall p
 
 Navegador Docker: overview, reconstrução natural (261 mantidos/99 em aberto), comparação com arraste sincronizado, reset, revisão, nota salva e PDF baixado. Layout conferido em 1440×1000 e 1280×800.
 
-PR frontend e publicação pública: pendentes de conclusão nesta execução. Nenhuma issue encerrada.
+PR frontend #14 integrado em 3302238 após CI aprovado; backend #14 integrado em 83b7f2d. Publicação pública validada em https://geonexo.streamlit.app/. Nenhuma issue encerrada.
 
 Proteção de notas: ao atingir seis snapshots, apenas inspeções sem observações salvas podem ser substituídas automaticamente. Quando todas têm notas, a nova captura é bloqueada com orientação para exportar/remover em Relatórios. Teste específico preserva as anotações. IDs e relatórios incluem revisão do motor e versões de Python/NumPy/PyTorch para rastreabilidade.
+
+Smoke público concluído: inspeção 31948ae13577602d, Python 3.14.10, PyTorch 2.15.0+cpu. CSV baixado contém 11.520 posições: 11.160 medidas preservadas, 261 estimativas e 99 ausentes. PDF de quatro páginas e JSON identificam o modelo c18d1a24d483 e motor 7e699bd. Nenhum serviço pago.

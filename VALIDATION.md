@@ -73,3 +73,11 @@ Verificação visual real no Docker (1440×1000 e 1280×800): overview, navegaç
 Não se declara melhoria científica ou maturidade empresarial completa: os benefícios operacionais ainda exigem avaliação com especialistas. Limitações v1, escopo pequeno dos recortes e resultados desfavoráveis continuam documentados. Smoke público da nova revisão será registrado após integração.
 
 Proteção de notas: ao atingir seis snapshots, apenas inspeções sem observações salvas podem ser substituídas automaticamente. Quando todas têm notas, a nova captura é bloqueada com orientação para exportar/remover em Relatórios. Teste específico preserva as anotações. IDs e relatórios incluem revisão do motor e versões de Python/NumPy/PyTorch para rastreabilidade.
+
+## Publicação operacional confirmada — 2026-12-01
+
+Backend PR #14 integrado em 83b7f2d; frontend PR #14 integrado em 3302238, após os respectivos CIs aprovarem. A nova Visão geral e os sete módulos foram observados em https://geonexo.streamlit.app/. Reconstrução natural ANTILOPE-37 AMP09 executada no runtime público: 360 ausentes, 261 estimativas mantidas, 99 em aberto.
+
+PDF, CSV e JSON foram gerados e baixados pelo navegador do Cloud. Inspeção `31948ae13577602d`: CSV com 11.520 linhas/posições, sendo 11.160 medidas, 261 estimadas e 99 ausentes. Todos os valores originais medidos coincidem com a saída revisada. JSON registra modelo c18d1a24d48373c64ee9c64f471e9a3510178787, motor 7e699bd566772776c1d369966975fa9a3be764d2, Python3.14.10, NumPy2.5.5, torch2.15.0+cpu. PDF tem quatro páginas, identificação e revisões corretas. Sem erro de instalação/geração no runtime público.
+
+A inicialização isolada da Visão geral em AppTest levou 0,658 s nesta máquina e não importou torch. Medida pontual, sem promessa de latência no Cloud. Última execução integrada: 15,07 s com cache local. Os testes de notebook/desktop e revisão de observações foram feitos localmente; o smoke público cobre estação, inferência e exportações.
