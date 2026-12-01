@@ -12,6 +12,7 @@ from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_
 from runtime import cached_well,cached_raw,cached_lab,active_model,model_config,cached_model
 from ui_common import theme,quality,contrast_controls,reset_control,PLOT_CONFIG,ROLES,MASKS,CATEGORIES,LIMITATIONS
 from ui_validation import display_metrics
+from copilot import answer as copilot_answer,public_evidence,local_answer
 
 st.set_page_config(page_title='GeoNexo · Inspeção acústica',page_icon='◈',layout='wide')
 theme()
@@ -257,7 +258,10 @@ def review_page():
     st.caption('Decisões e observações existem somente nesta sessão. Não alteram a matriz nem convertem estimativas em medições.')
     if not items:st.info('Nenhuma região corresponde aos filtros.');return
     st.dataframe([{'Região':i['label'],'Poço':snapshot['well_name'],'Categoria':CATEGORIES[i['category']],'DEPTH inicial':i['depth_from'],'DEPTH final':i['depth_to'],'Amostras':f"{i['azimuth_from']}–{i['azimuth_to']}",'Escore':round(i['score'],4) if i['score'] is not None else None,'Situação':notes.get(i['region_id'],{}).get('status','Pendente')} for i in items],hide_index=True,use_container_width=True)
-    rid=st.selectbox('Localizar região',[i['region_id'] for i in items],format_func=lambda k:next(i['label']+' · '+CATEGORIES[i['category']] for i in items if i['region_id']==k))
+    candidates=[i['region_id'] for i in items]
+    focus_key='review-region-'+aid
+    if st.session_state.get(focus_key) not in candidates:st.session_state[focus_key]=candidates[0]
+    rid=st.selectbox('Localizar região',candidates,key=focus_key,format_func=lambda k:next(i['label']+' · '+CATEGORIES[i['category']] for i in items if i['region_id']==k))
     item=next(i for i in items if i['region_id']==rid)
     st.write(item['message'])
     reset=reset_control('review-reset-'+aid+'-'+rid,'Restaurar imagens relacionadas')
@@ -279,6 +283,34 @@ def review_page():
             notes[rid]={'status':state,'observation':observation,'decision':decision}
             st.success('Revisão salva nesta sessão. Exporte para preservar o registro.')
     st.download_button('Exportar fila e observações · CSV',candidates_csv(snapshot,notes),f'geonexo-{aid}-revisao.csv','text/csv')
+    with st.expander('GeoNexo Copilot · síntese e perguntas'):
+        evidence=public_evidence(snapshot)
+        if evidence:
+            st.caption(local_answer(evidence,selected_id=rid)['answer'])
+            st.caption('Síntese automática local · indicadores do intervalo selecionado. Gemini usa somente dados públicos WAID, sem matrizes ou observações.')
+            prompt=st.text_input('Pergunte sobre esta inspeção',key='copilot-question-'+aid,
+                placeholder='O que revisar primeiro?')
+            quick=st.columns(3)
+            questions=['Resumir o poço','O que revisar primeiro?',f'Por que {item["label"]} foi sinalizada?']
+            asked=next((question for col,question in zip(quick,questions) if col.button(question,key='copilot-'+aid+'-'+question)),None)
+            if st.button('Enviar pergunta',key='copilot-send-'+aid) and prompt.strip():asked=prompt.strip()
+            if asked:
+                response=copilot_answer(snapshot,asked,rid)
+                st.session_state['copilot-response-'+aid]=response
+                st.session_state.setdefault('copilot-history-'+aid,[]).append({'question':asked,'response':response})
+                st.session_state['copilot-history-'+aid]=st.session_state['copilot-history-'+aid][-6:]
+            response=st.session_state.get('copilot-response-'+aid)
+            if response:
+                for turn in st.session_state.get('copilot-history-'+aid,[]):
+                    st.markdown('**Pergunta:** '+turn['question'])
+                    st.write(turn['response']['answer']);st.caption('Origem: '+turn['response']['origin'])
+                focus_label=next((i['label'] for i in items if i['region_id']==response['focus_region']),None)
+                if focus_label and st.button('Localizar '+focus_label,key='copilot-focus-'+aid):
+                    st.session_state[focus_key]=response['focus_region'];st.rerun()
+                if st.button('Usar síntese revisada no relatório',key='copilot-report-'+aid):
+                    st.session_state['copilot-report-'+aid]={'text':response['answer'],'origin':response['origin']}
+                    st.success('Síntese selecionada para o relatório desta inspeção.')
+        else:st.info('Fonte não autorizada para envio externo. Use a revisão e os indicadores locais.')
 
 
 def reports_page():
@@ -289,6 +321,8 @@ def reports_page():
     quality(snapshot['integrity'])
     st.write(f"{snapshot['well_name']} · {snapshot['source_file']} · análise {aid}")
     st.caption(f"Criada em {snapshot['created_utc']} (UTC). As observações exportadas refletem o estado atual desta sessão.")
+    copilot=st.session_state.get('copilot-report-'+aid)
+    if copilot:st.caption('Parecer do Copilot selecionado para este relatório · '+copilot['origin']+': '+copilot['text'])
     a,b=st.columns(2)
     a.download_button('Metadados e observações · JSON',metadata_json(snapshot,notes),f'geonexo-{aid}.json','application/json',use_container_width=True)
     b.download_button('Regiões candidatas · CSV',candidates_csv(snapshot,notes),f'geonexo-{aid}-revisao.csv','text/csv',use_container_width=True)
@@ -297,11 +331,11 @@ def reports_page():
             from reporting import report_pdf,image_png
             with st.spinner('Preparando os arquivos desta análise…'):
                 st.session_state['exports']={'analysis_id':aid,'note_hash':json.dumps(notes,sort_keys=True),
-                    'pdf':report_pdf(snapshot,notes),'csv':matrix_csv(snapshot),'npz':matrix_npz(snapshot),
+                    'copilot_hash':json.dumps(copilot,sort_keys=True),'pdf':report_pdf(snapshot,notes,copilot),'csv':matrix_csv(snapshot),'npz':matrix_npz(snapshot),
                     'original_png':image_png(snapshot,'original'),'output_png':image_png(snapshot,'reconstruction',True)}
         except Exception as exc:st.error(f'Não foi possível gerar os arquivos. JSON e fila CSV continuam disponíveis: {exc}')
     bundle=st.session_state.get('exports')
-    if bundle and bundle['analysis_id']==aid and bundle['note_hash']==json.dumps(notes,sort_keys=True):
+    if bundle and bundle['analysis_id']==aid and bundle['note_hash']==json.dumps(notes,sort_keys=True) and bundle.get('copilot_hash')==json.dumps(copilot,sort_keys=True):
         st.download_button('Baixar relatório de inspeção assistida · PDF',bundle['pdf'],f'geonexo-{aid}.pdf','application/pdf',type='primary')
         a,b=st.columns(2)
         a.download_button('Matrizes e estados · CSV',bundle['csv'],f'geonexo-{aid}-matrizes.csv','text/csv')

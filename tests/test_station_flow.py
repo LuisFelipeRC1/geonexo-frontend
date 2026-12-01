@@ -50,6 +50,11 @@ def test_natural_interval_and_module_handoffs_preserve_exact_snapshot(monkeypatc
     assert any(button.label=='Executar reconstrução' for button in app.button)
     next(button for button in app.button if button.label=='Revisar regiões deste intervalo').click().run()
     assert next(s for s in app.selectbox if s.label=='Inspeção da sessão').value==b
+    copilot=next(e for e in app.expander if e.label.startswith('GeoNexo Copilot'))
+    assert any('Síntese automática local' in c.value for c in app.caption)
+    assert copilot is not None
+    next(button for button in app.button if button.label=='Resumir o poço').click().run()
+    assert app.session_state['copilot-response-'+b]['origin']=='Síntese local'
     next(t for t in app.text_area if t.label=='Observação').set_value('Contexto AMP09')
     next(button for button in app.button if button.label=='Salvar revisão na sessão').click().run()
     app.radio(key='module').set_value('Relatórios').run()

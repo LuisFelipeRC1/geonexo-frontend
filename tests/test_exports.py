@@ -77,3 +77,12 @@ def test_unprocessed_report_identifies_inspection_and_does_not_duplicate_image()
     assert 'Inspeção sem reconstrução' in text
     assert 'Saída após política de revisão' not in text
     assert sum(len(p.images) for p in reader.pages)==1
+
+
+def test_selected_copilot_opinion_belongs_to_report():
+    snap=sample()
+    reader=PdfReader(io.BytesIO(report_pdf(snap,{}, {'text':'Revisão humana recomendada para este intervalo.',
+                                                      'origin':'Síntese local'})))
+    body=' '.join(p.extract_text() for p in reader.pages)
+    assert 'Parecer assistido revisado' in body
+    assert 'Revisão humana recomendada para este intervalo.' in body

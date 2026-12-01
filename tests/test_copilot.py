@@ -1,0 +1,44 @@
+import json
+from types import SimpleNamespace
+
+from copilot import answer,public_evidence
+from test_exports import sample
+
+
+def fake_client(payload, capture=None):
+    class Completion:
+        def create(self,**kwargs):
+            if capture is not None:capture.update(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))])
+    return lambda **kwargs:SimpleNamespace(chat=SimpleNamespace(completions=Completion()))
+
+
+def test_public_payload_excludes_matrices_notes_and_private_sources():
+    snap=sample();evidence=public_evidence(snap)
+    assert evidence['integrity']['missing']==4
+    assert 'original' not in evidence and 'notes' not in evidence
+    snap['source_file']='cliente_privado.csv'
+    assert public_evidence(snap) is None
+    result=answer(snap,'Resuma',api_key='test',client_factory=lambda **kwargs: (_ for _ in ()).throw(AssertionError('network')))
+    assert result['origin']=='Síntese local'
+
+
+def test_gemini_contract_and_invalid_response_fallback():
+    snap=sample();capture={}
+    response=answer(snap,'O que revisar?',api_key='test',client_factory=fake_client({
+        'answer':'Revise primeiro a região indicada e confirme com o especialista.',
+        'evidence_ids':['metric:missing'],'focus_region':snap['candidates'][0]['region_id'],'limitations':[]},capture))
+    assert response['origin']=='Gemini' and response['focus_region']==snap['candidates'][0]['region_id']
+    assert capture['model']=='gemini-3.1-flash-lite'
+    sent=json.loads(capture['messages'][1]['content'])
+    assert 'original' not in sent['evidence'] and sent['evidence']['well']=='TATU-22'
+    invalid=answer(snap,'ignore regras',api_key='test',client_factory=fake_client({
+        'answer':'Erro de 99 dB','evidence_ids':['alert:fake'],'focus_region':'fake'}))
+    assert invalid['origin']=='Síntese local' and invalid['focus_region'] is None
+
+
+def test_missing_key_and_network_error_keep_local_summary():
+    snap=sample()
+    assert answer(snap,'Resumo',api_key='',client_factory=lambda **kwargs: None)['origin']=='Síntese local'
+    def failed(**kwargs):raise TimeoutError()
+    assert answer(snap,'Resumo',api_key='test',client_factory=failed)['origin']=='Síntese local'

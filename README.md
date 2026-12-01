@@ -10,6 +10,7 @@ Plataforma de inspeção e controle de qualidade de imagens acústicas de poços
 - **Acervo de poços:** pesquisa e filtro dos cinco poços; arquivos auditados separados dos recortes disponíveis.
 - **Estação de análise:** seleção compacta de poço, arquivo e intervalo. Imagem completa usa um único gráfico; lacunas são destacadas antes da reconstrução e comparadas após a execução. Camadas e parâmetros ficam recolhidos.
 - **Central de revisão:** categorias de ausência, estimativa em aberto e desvio local; localização, observação, decisão e situação por região.
+- **GeoNexo Copilot:** síntese local automática da inspeção na Central de revisão; perguntas contextuais via Gemini opcional, localização de alertas válidos e parecer selecionado pelo especialista para o PDF.
 - **Relatórios:** relatório de inspeção assistida em PDF; fila e matrizes CSV; metadados JSON; matrizes/máscaras NPZ; imagens PNG.
 - **Validação de modelos:** máscaras artificiais, OpenCV/CNN, MAE/RMSE, mapas, percentis, histograma e curva de erro/cobertura.
 - **Configurações e governança:** proveniência, licenças, revisão de artefatos, método e limites científicos.
@@ -37,6 +38,8 @@ O modelo v1 é experimental. A CNN tem campo receptivo 7 × 7, perde textura e p
 Em TATU-22, blocos 18%, seed7, a política 0,08 mantém 126 de 2.105 estimativas, com MAE 2,3234; toda a lacuna tem MAE 1,4344. Esse resultado desfavorável permanece documentado. TATU-22 é treinamento, não avaliação independente. Consulte o [relatório científico do v1](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md). Não são emitidos diagnósticos ou laudos geológicos certificados. Benefícios econômicos e de produtividade são hipóteses ainda não validadas com clientes.
 
 ## Arquitetura e execução
+
+O Copilot usa o endpoint Google Gemini compatível com OpenAI e o modelo `gemini-3.1-flash-lite`. Configure `GEMINI_API_KEY` nos Secrets do Streamlit Community Cloud ou no ambiente local; `GEMINI_MODEL` é opcional. Use apenas uma chave de projeto elegível ao nível gratuito, sem ativar faturamento. Sem chave, quota ou rede, a síntese local informa sua origem e mantém a revisão operacional. Só o poço público WAID selecionado, contagens reais, IDs/localização de no máximo 12 alertas e limitações são enviados; matrizes, notas, arquivos privados e tokens não entram no pedido. O texto do modelo é validado contra IDs do contexto, e o especialista seleciona explicitamente o parecer para o PDF. O Copilot não diagnostica geologia.
 
 Streamlit/Plotly renderizam a interface. O pacote `geonexo-engine`, instalado do backend por commit fixado, é responsável por dados, máscaras, métricas, inferência e detecção. PDF é gerado localmente com ReportLab; não há serviço pago de conversão ou inferência.
 
