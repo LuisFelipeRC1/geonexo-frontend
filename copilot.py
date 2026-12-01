@@ -65,6 +65,13 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
     fallback=local_answer(evidence,question,selected_id)
     key=api_key or os.environ.get('GEMINI_API_KEY')
     if not key:return fallback
+    # Free text may contain an industrial secret. Transmit only a fixed intent.
+    lowered=question.casefold()
+    if 'por que' in lowered or 'sinaliz' in lowered:remote_question='Explique o alerta selecionado com as evidências fornecidas.'
+    elif 'revis' in lowered or 'prior' in lowered:remote_question='Qual alerta deve ser revisado primeiro e por quê?'
+    elif 'resum' in lowered or 'síntese' in lowered or 'poço' in lowered:remote_question='Resuma esta inspeção usando os indicadores fornecidos.'
+    elif 'confi' in lowered or 'incerte' in lowered:remote_question='Explique as limitações da inferência e do sinal experimental.'
+    else:return fallback
     try:
         if client_factory is None:
             from openai import OpenAI
@@ -73,7 +80,7 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
         reply=client.chat.completions.create(model=model or os.environ.get('GEMINI_MODEL',MODEL_DEFAULT),
             messages=[{'role':'system','content':SYSTEM},
                       {'role':'user','content':json.dumps({'evidence':evidence,'selected_alert_id':selected_id,
-                                                           'question':question[:800]},ensure_ascii=False,allow_nan=False)}],
+                                                           'question':remote_question},ensure_ascii=False,allow_nan=False)}],
             response_format={'type':'json_object'},max_tokens=420)
         data=json.loads(reply.choices[0].message.content)
         allowed={f"alert:{a['id']}" for a in evidence['alerts']}|{f'metric:{name}' for name in evidence['integrity']}
