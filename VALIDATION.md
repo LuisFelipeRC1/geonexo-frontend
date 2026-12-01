@@ -1,0 +1,35 @@
+# Validação — 2026-12-01
+
+## Automação
+
+- Base do PR #13: 6 testes aprovados antes das alterações. Versão ampliada: **9 testes aprovados**, Ruff (`--select F`) e compileall aprovados.
+- Backend compatível: **22 testes aprovados**, Ruff e compileall aprovados; commit `08689987b1a4c964c378cf52c02f65ab88a81053`. Nenhum schema HTTP mudou.
+- `python validate_app.py`: 5 poços × 3 máscaras × 3 limiares; modelos reais, valores medidos preservados, resultados em [VALIDATION_RESULTS.json](VALIDATION_RESULTS.json).
+- AppTest: política inicial, revisão, original revelado, métricas e mapas, cobertura zero, todos os modos, troca para BOTOROSA-47/Faixas e seleção/localização de alerta. Sessões novas em IA sem lacunas e Alertas passaram mesmo com download do modelo proibido por um stub que lança exceção.
+- Uma única inferência no Lab durante troca de política/original/mapas. Interação de política em cache: **0.404 s** nesta máquina Windows/Python 3.12; medida pontual, não SLA. Suite integrada: 16.39 s.
+- Bundle público: `c18d1a24d48373c64ee9c64f471e9a3510178787`, download anônimo e inferência CPU. Sem alteração de pesos.
+
+## Navegador local real
+
+Em localhost:8501 no Docker, viewport desktop 1440×1000: a demonstração iniciou em Maior cobertura; Mais revisão mostrou 126 mantidos e 1.979 retirados; original foi revelado. Arraste no primeiro painel alterou os quatro eixos para amostras aproximadamente 40–120 e profundidades 2174,26–2174,40. O botão restaurou os quatro para a extensão completa (ticks 0/50/100/150, 2174,20–2174,50).
+
+Explorar imagem: zoom real por arraste e botão de retorno restauraram o recorte completo. Desligar a sobreposição no Lab deixou lacunas escuras, com a previsão bruta preservada ao lado. Alertas: selecionar A01 localizou amostra 126/profundidade 2174,433594 em ambos os mapas, com contorno e contexto. A apresentação inicial também foi inspecionada em largura de 560 px; a comparação de quatro painéis favorece uma tela desktop.
+
+## Evidência científica
+
+TATU-22, blocos, 0,18, seed7: 2.105 pixels ocultados (18,2726%). Limiar 0,20: cobertura 100%; 0,08: cobertura 5,9857%; zero: cobertura zero e métricas ausentes.
+
+| Subconjunto | Método | Pixels | MAE (dB) | RMSE (dB) |
+|---|---|---:|---:|---:|
+| Toda a lacuna | OpenCV | 2.105 | 0,4049 | 0,6793 |
+| Toda a lacuna | CNN | 2.105 | 1,4344 | 1,6283 |
+| Mantidos em 0,08 | OpenCV | 126 | 1,2237 | 1,9775 |
+| Mantidos em 0,08 | CNN | 126 | 2,3234 | 2,7855 |
+
+A política restritiva não melhora o erro médio deste exemplo de treinamento. MAE/RMSE após revisão usam exatamente os mesmos pixels nos dois métodos. Curva, percentis e histograma são descritivos. Nenhuma calibração, vantagem geral ou diagnóstico é alegado. `ssim_global_approx` aparece apenas no registro bruto como aproximação preexistente, não como SSIM local validado.
+
+AMP em dB confirmado no README WAID; unidade DEPTH e ângulos em graus não confirmados. Revisão do WAID fixada no motor.
+
+## Publicação
+
+Validação pública da revisão: a executar após merge do PR #13. Não confundir a aprovação local com publicação concluída.

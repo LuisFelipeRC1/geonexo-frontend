@@ -6,18 +6,18 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 
-def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision="initial"):
+def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision="initial", reveal_original=True):
     """Four views of exactly the same cells with linked axes and a common value scale."""
     depth = np.asarray(depth, dtype=float)
     reference = np.asarray(lab["reference"], dtype=float)
     artificial = np.asarray(lab["artificial_mask"], dtype=bool)
     width = reference.shape[1]
     x = np.arange(width)
-    matrices = [reference, lab["masked"], lab["model"], reviewed["reconstruction"]]
+    matrices = [reference if reveal_original else np.full_like(reference, np.nan), lab["masked"], lab["model"], reviewed["reconstruction"]]
     fig = make_subplots(
         rows=2, cols=2, shared_xaxes="all", shared_yaxes="all",
         horizontal_spacing=0.09, vertical_spacing=0.13,
-        subplot_titles=("01 · Original verdadeiro", "02 · Entrada incompleta",
+        subplot_titles=("01 · Original verdadeiro" if reveal_original else "01 · Original guardado — revele acima", "02 · Entrada incompleta",
                         "03 · Previsão bruta da IA", "04 · Resultado após revisão"),
     )
     for i, matrix in enumerate(matrices):
@@ -34,7 +34,8 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
             fig.add_trace(go.Contour(
                 z=artificial.astype(float), x=x, y=depth,
                 autocontour=False, contours=dict(start=0.5, end=0.5, size=1, coloring="lines"),
-                line=dict(color="#ffffff", width=1.5, dash="dot"), showscale=False,
+                line=dict(color="#ffffff", width=2, dash="dot", smoothing=0),
+                colorscale=[[0,"#ffffff"],[1,"#ffffff"]], showscale=False,
                 hoverinfo="skip", showlegend=False,
             ), row=row+1, col=col+1)
     if show_overlay:
@@ -61,7 +62,7 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
         height=780, margin=dict(l=15, r=25, t=50, b=35),
         paper_bgcolor="white", plot_bgcolor="#253b37",
         coloraxis=dict(colorscale="Viridis", cmin=limits[0], cmax=limits[1],
-                       colorbar=dict(title="Valor acústico", len=0.85)),
+                       colorbar=dict(title="AMP · dB", len=0.85, thickness=14)),
         showlegend=False, dragmode="zoom", uirevision=revision,
         font=dict(color="#23453c"), template="plotly_white",
     )
@@ -69,14 +70,31 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
 
 
 def retained_metrics(lab, reviewed):
-    """Evaluate only accepted artificial pixels using the backend's existing metric."""
-    from geonexo.reconstruction import evaluate
+    from geonexo.lab_metrics import retained_metrics as backend_metrics
+    return backend_metrics(lab, reviewed)
 
-    artificial = np.asarray(lab["artificial_mask"], dtype=bool)
-    reference = np.asarray(lab["reference"], dtype=float)
-    prediction = np.asarray(reviewed["reconstruction"], dtype=float)
-    accepted = artificial & np.asarray(reviewed["estimated_mask"], dtype=bool) & np.isfinite(prediction)
-    total = int(artificial.sum())
-    count = int(accepted.sum())
-    scores = evaluate(reference, prediction, accepted) if count else None
-    return total, count, scores
+
+def image_figure(values, depth, title, limits=None, unit="AMP · dB", revision="initial", focus=None, abstained=None):
+    values, depth = np.asarray(values, float), np.asarray(depth, float)
+    fig = go.Figure(go.Heatmap(z=values, x=np.arange(values.shape[1]), y=depth,
+        colorscale="Viridis" if unit == "AMP · dB" else "Magma", zmin=limits[0] if limits else None,
+        zmax=limits[1] if limits else None, colorbar=dict(title=unit, thickness=12), hoverongaps=False,
+        hovertemplate="Profundidade %{y:.3f}<br>Amostra %{x}<br>Valor %{z:.4f}<extra></extra>"))
+    pad = abs(float(np.median(np.diff(depth)))) / 2 if len(depth) > 1 else .5
+    xr, yr = [-.5, values.shape[1]-.5], [float(depth.max())+pad, float(depth.min())-pad]
+    if focus:
+        x0, x1 = focus["azimuth_from"]-.5, focus["azimuth_to"]+.5
+        y0, y1 = focus["depth_from"]-pad, focus["depth_to"]+pad
+        fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, line=dict(color="#ef5da8", width=3))
+        xr = [max(xr[0], x0-12), min(xr[1], x1+12)]
+        yr = [min(yr[0], y1+pad*10), max(yr[1], y0-pad*10)]
+    if abstained is not None:
+        fig.add_trace(go.Heatmap(z=np.where(np.asarray(abstained, bool), 1., np.nan), y=depth,
+            colorscale=[[0,"#e5ad50"],[1,"#e5ad50"]], showscale=False, hoverongaps=False,
+            hovertemplate="Em aberto · revisão necessária<extra></extra>"))
+    fig.update_layout(title=dict(text=title, font=dict(size=15)), height=410,
+        margin=dict(l=10,r=10,t=50,b=45), paper_bgcolor="white", plot_bgcolor="#253b37",
+        xaxis=dict(title="Parede do poço · índice de amostra", range=xr, autorange=False),
+        yaxis=dict(title="Profundidade · unidade da fonte", range=yr, autorange=False),
+        dragmode="zoom", uirevision=revision, template="plotly_white", font=dict(color="#23453c"))
+    return fig

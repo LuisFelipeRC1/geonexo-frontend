@@ -1,6 +1,6 @@
 import numpy as np
 
-from geonexo_comparison import comparison_figure, retained_metrics
+from geonexo_comparison import comparison_figure, retained_metrics, image_figure
 
 
 def sample():
@@ -56,3 +56,26 @@ def test_retained_metrics_and_zero_coverage():
     assert scores["rmse"] == 2
     reviewed["estimated_mask"][:] = False
     assert retained_metrics(lab, reviewed) == (2, 0, None)
+
+
+def test_guarded_original_and_explicit_reset_extents():
+    lab, reviewed = sample()
+    fig = comparison_figure(lab, reviewed, [10,11,12], (1,9), reveal_original=False)
+    assert np.isnan(fig.data[0].z).all()
+    assert np.asarray(lab['reference'])[0,0] == 0
+    assert fig.layout.xaxis.range == (-.5,3.5)
+    assert fig.layout.yaxis.range == (12.5,9.5)
+    full = image_figure(lab['reference'],[10,11,12],'Original', (0,11), revision='reset-2')
+    assert full.layout.uirevision == 'reset-2'
+    assert full.layout.xaxis.range == (-.5,3.5)
+    assert full.layout.yaxis.range == (12.5,9.5)
+
+
+def test_alert_focus_has_context_and_does_not_change_values():
+    values = np.arange(64*180).reshape(64,180)
+    focus = {'azimuth_from':80,'azimuth_to':80,'depth_from':20,'depth_to':21}
+    fig = image_figure(values,np.arange(64),'Alerta',focus=focus)
+    np.testing.assert_array_equal(fig.data[0].z,values)
+    assert fig.layout.xaxis.range == (67.5,92.5)
+    assert fig.layout.yaxis.range == (26.5,14.5)
+    assert len(fig.layout.shapes) == 1

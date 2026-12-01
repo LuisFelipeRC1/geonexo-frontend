@@ -1,5 +1,5 @@
 # Pendências do usuário
 
-## Revogar o token Hugging Face compartilhado no chat
+Nenhuma intervenção sua é necessária para a versão atual: Hugging Face público `LuisFelipeRC/geonexo-models`, inferência CPU integrada e orçamento R$ 0. O token anterior já foi revogado conforme informado; não é necessário criar outro para usar o app.
 
-O upload do modelo já foi concluído e o repositório é público. Revogue o token que foi colado na conversa em Hugging Face → Settings → Access Tokens. O app não precisa de token enquanto o model repo permanecer público; crie outro somente se for necessário fazer upload de novos artefatos.
+Para a próxima versão científica, o JV precisa entregar o bundle e sua avaliação independente, com arquitetura, pré-processamento, licenças, split por poço e calibração documentados. Essa entrega futura não impede o uso do v1. Uma arquitetura diferente precisa de um carregador compatível no motor antes da publicação.

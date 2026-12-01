@@ -26,3 +26,13 @@ def test_catalog_uses_backend_waid_parser_and_isolates_wells(monkeypatch, tmp_pa
     assert len(catalog) == 5
     assert catalog["tatu22"].values.shape == (1, 2)
     assert catalog["tatu22"].values[0, 0] == 1.5
+
+
+def test_catalog_only_downloads_selected_well(monkeypatch, tmp_path):
+    calls = []
+    def write_sample(well_id, rows, destination):
+        calls.append(well_id)
+        destination.write_text('DEPTH;IMG_AMP[0]\n10;2\n',encoding='utf-8')
+    monkeypatch.setattr('geonexo_frontend.download_waid_sample',write_sample)
+    assert list(load_demo_catalog(tmp_path, 'botorosa47')) == ['botorosa47']
+    assert calls == ['botorosa47']

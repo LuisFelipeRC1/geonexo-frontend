@@ -1,25 +1,29 @@
-# Demonstração para a banca
+# Roteiro da demonstração
 
-Abra Demonstração guiada. O caso fixo usa TATU-22, 64 linhas, máscara artificial blocks de fração .18 e semente 7. O original não é entregue ao modelo nos pixels ocultados.
+Abra **Demonstração guiada**. O caso usa TATU-22, primeira linha 0, 64 × 180 amostras, máscara Blocos, fração solicitada 18%, semente 7. A fração real é 18,27% (2.105 pixels); blocos podem exceder o alvo. TATU-22 foi usado no treinamento: este é um exemplo didático, não teste independente.
 
-1. Mostre a entrada com lacuna simulada (2.105 pixels).
-2. Selecione Maior cobertura: limiar .20, 2.105 estimados, zero em aberto.
-3. Selecione Mais revisão: limiar .08, 126 estimados, 1.979 em aberto.
-4. Ative Revelar o original guardado. Compare a mesma escala de cores nos dois painéis.
-5. Abra a comparação com OpenCV e explique as métricas antes da abstenção.
+1. Explique a imagem: parede cilíndrica do poço aberta, profundidade vertical, posição amostrada horizontal, cor = atenuação acústica em dB.
+2. O app abre em **Maior cobertura**: 2.105 estimativas mantidas, nenhuma retirada. Compare entrada incompleta e previsão bruta.
+3. Selecione **Mais revisão**: 126 estimativas mantidas (5,99%) e 1.979 pixels em aberto (94,01%). A CNN não executa novamente.
+4. Ative **Revelar o original guardado**. Compare os quatro painéis na mesma escala e no mesmo recorte.
+5. Arraste sobre uma imagem: as quatro ampliam juntas. Clique **Restaurar zoom dos quatro gráficos** para voltar.
+6. Desligue **Destacar regiões em aberto**: as lacunas continuam ausentes; a previsão bruta permanece no painel 03.
+7. Leia MAE e RMSE junto com a cobertura. Neste caso, OpenCV é melhor; o subconjunto mantido pela política restritiva tem erro médio maior, não menor.
+8. Opcional: abra histograma/curva ou investigue alertas, selecione A01 e use **Localizar na imagem**. O contorno identifica um candidato à revisão, não um diagnóstico.
 
-Diga: “O sinal de divergência indica trechos para revisão. Ele não é uma probabilidade de erro nem confiança calibrada. O especialista distingue medido, estimado e trecho em aberto.”
+Fala sugerida: “Nós separamos o que foi medido, o que foi estimado e o que ficou em aberto. O sinal para revisão é experimental; não é probabilidade de erro. A decisão continua com o geólogo.”
 
-O caso é demonstrativo, não evidência de superioridade. OpenCV venceu em validação e o resultado no outro poço foi misto. Detalhes em VALIDATION.md no backend.
+## Experimento livre
 
-## Desempenho validado
+Em **GeoNexo Lab**, escolha poço, região, máscara em português e fração. Configurações avançadas guardam semente, início e quantidade de linhas. Clique **Executar experimento**. Em Ajustar manualmente, limiar zero demonstra cobertura zero e métricas não aplicáveis. Papéis de treino/validação/teste aparecem junto aos poços.
 
-Cache limitado a oito recortes por função, 30 minutos, chaveada pela revisão imutável do modelo. Trocar a política ou revelar o original não roda inferência novamente. AppTest verificou uma chamada total para o experimento; interação em cache: 0,177 s pontual no Windows. As visualizações extras são criadas sob demanda. Imagens sem lacunas não executam a rede; Explorar imagem não carrega os pesos. O pacote PyTorch e o tamanho da imagem Docker ainda são pesados.
+## Execução local
 
-## Docker local
+```powershell
+docker build -t geonexo-frontend:local .
+docker run -d --name geonexo-frontend-local -p 127.0.0.1:8501:8501 geonexo-frontend:local
+```
 
-`docker build -t geonexo-frontend:local .`
+Acesse http://localhost:8501. O contêiner existente também pode receber os arquivos do frontend e o conteúdo de `geonexo-backend/geonexo` em `/app/geonexo/` para teste local. Uma cópia de diretório em destino já existente deve usar `geonexo/.` para não criar um pacote aninhado. O deploy Cloud usa exclusivamente o commit do motor fixado em requirements.
 
-`docker run -d --name geonexo-frontend-local -p 127.0.0.1:8501:8501 geonexo-frontend:local`
-
-A interface fica em http://localhost:8501. O Dockerfile instala Git apenas durante a montagem para obter o pacote científico. Caches e secrets locais são excluídos do contexto de build.
+Sem GPU ou API remota. Cache de oito experimentos por 30 minutos. O modelo PyTorch ainda contribui para o tamanho da instalação; exploração, alertas e imagens completas não carregam seus pesos. Medidas registradas em VALIDATION.md.
