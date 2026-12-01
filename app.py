@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 from geonexo_frontend import load_demo_catalog, resolve_model_config
+from geonexo_comparison import comparison_figure, retained_metrics
 
 st.set_page_config(
     page_title="GeoNexo · Da imagem à revisão", page_icon="◈", layout="wide"
@@ -102,7 +103,7 @@ def chart(values, depth, title, limits=None, abstained=None, categorical=False):
             colorscale="Viridis",
             zmin=limits[0] if limits else None,
             zmax=limits[1] if limits else None,
-            colorbar=dict(title="dB"),
+            colorbar=dict(title="Valor acústico"),
             hoverongaps=False,
             hovertemplate="Profundidade %{y:.3f}<br>Amostra %{x}<br>%{z:.3f}<extra></extra>",
         )
@@ -253,72 +254,63 @@ else:
         from geonexo.service import review_lab_result
 
         result = review_lab_result(lab, threshold)
-        missing = int((~np.isfinite(np.asarray(lab["masked"], dtype=float))).sum())
-        abstained = int(np.sum(result["abstained_mask"]))
-        estimated = int(np.sum(result["estimated_mask"]))
+        total, accepted, accepted_scores = retained_metrics(lab, result)
+        abstained = int(np.sum(np.asarray(lab["artificial_mask"], dtype=bool) & np.asarray(result["abstained_mask"], dtype=bool)))
+        coverage = accepted / total * 100 if total else 0.0
         cols = st.columns(3)
-        cols[0].metric("Ocultados no experimento", int(np.sum(lab["artificial_mask"])))
-        cols[1].metric("Estimados pelo modelo", estimated)
-        cols[2].metric("Em aberto para revisão", abstained)
+        cols[0].metric("Ocultados no experimento", total)
+        cols[1].metric("Estimativas mantidas", f"{accepted} ({coverage:.1f}%)")
+        cols[2].metric("Em aberto para revisão", f"{abstained} ({100 * abstained / total if total else 0:.1f}%)")
         st.caption(
-            f"Limiar {threshold:.3f} · quanto menor, mais trechos ficam em aberto. Alterar a política reutiliza as mesmas previsões em cache."
+            f"Limiar experimental {threshold:.3f} · quanto menor, mais trechos ficam em aberto. "
+            "Alterar a política não executa um novo treinamento."
         )
+        if total and not accepted:
+            st.warning("Nenhuma estimativa da lacuna foi mantida com esta política. A previsão bruta continua visível no painel 03; o painel 04 mostra a decisão de não preencher.")
+        elif total and accepted == total:
+            st.info("Todas as estimativas da lacuna foram mantidas pelo critério atual. Isso não comprova que estejam corretas.")
         st.markdown(
-            '<div class="legend"><span>Medido · preservado</span><span>Estimado · dentro da lacuna</span><span>🟨 Em aberto · revisão</span><span>Fundo escuro · sem valor</span></div>',
+            '<div class="legend"><span>Medido · preservado</span><span>Contorno branco · lacuna simulada</span><span>🟨 Em aberto · revisão</span><span>Fundo escuro · sem valor</span></div>',
             unsafe_allow_html=True,
         )
-        reveal = st.toggle("Revelar o original guardado", value=False)
-        left, right = st.columns(2)
-        with left:
-            chart(
-                lab["reference"] if reveal else lab["masked"],
-                depth,
-                "01 / Original revelado"
-                if reveal
-                else "01 / Entrada com lacuna simulada",
-                limits,
-            )
-        with right:
-            chart(
-                result["reconstruction"],
-                depth,
-                "02 / Resultado com política de revisão",
-                limits,
-                result["abstained_mask"],
-            )
-        st.info(
-            "Sinal para revisão = divergência entre oito previsões do modelo. Não é probabilidade de erro. Amarelo significa que a estimativa foi retirada da saída para revisão humana."
-        )
-        if st.toggle("Comparar com OpenCV e mostrar o sinal", value=False):
-            a, b = st.columns(2)
+        controls = st.columns(2)
+        with controls[0]:
+            show_overlay = st.toggle("Destacar em amarelo os trechos em aberto", value=True)
+        with controls[1]:
+            if st.button("Restaurar zoom dos quatro gráficos", use_container_width=True):
+                st.session_state["comparison_reset"] = st.session_state.get("comparison_reset", 0) + 1
+        revision = f"{sha}-{well_id}-{start}-{count}-{kind}-{fraction}-{seed}-{st.session_state.get('comparison_reset', 0)}"
+        fig = comparison_figure(lab, result, depth, limits, show_overlay, revision)
+        st.plotly_chart(fig, use_container_width=True, key=f"comparison-{revision}",
+                        config={"displayModeBar": True, "displaylogo": False})
+        st.caption("Use o zoom em qualquer painel: os quatro compartilham profundidade, azimute e escala de cores. As cores representam valores acústicos; a unidade física não é assumida aqui.")
+        st.info("A previsão bruta é exibida antes da abstenção. O amarelo representa estimativas retiradas da saída para revisão. O sinal de divergência entre oito previsões não é uma probabilidade de erro nem confiança calibrada.")
+        st.subheader("Quanto a reconstrução errou neste experimento?")
+        def metric_value(scores, name):
+            return f"{scores[name]:.4f}" if scores is not None else "Não aplicável"
+        st.table({
+            "Método": ["OpenCV", "IA antes da abstenção", "IA após abstenção"],
+            "Pixels avaliados": [total, total, accepted],
+            "Cobertura": ["100%", "100%", f"{coverage:.1f}%"],
+            "MAE": [metric_value(lab["metrics"]["baseline"], "mae"), metric_value(lab["metrics"]["model"], "mae"), metric_value(accepted_scores, "mae")],
+            "RMSE": [metric_value(lab["metrics"]["baseline"], "rmse"), metric_value(lab["metrics"]["model"], "rmse"), metric_value(accepted_scores, "rmse")],
+        })
+        st.caption("MAE e RMSE menores são melhores. Após abstenção, avaliam-se somente os pixels artificiais aceitos; uma cobertura menor não comprova melhoria geral. Caso demonstrativo, não avaliação independente.")
+        with st.expander("Ver OpenCV, mapa de erro e sinal de divergência"):
+            a, b, c = st.columns(3)
             with a:
                 chart(lab["baseline"], depth, "OpenCV · método tradicional", limits)
             with b:
-                chart(
-                    lab["uncertainty_score"],
-                    depth,
-                    "Sinal de divergência · sem calibração",
-                    categorical=True,
-                )
-            st.table(
-                {
-                    "Método": ["OpenCV", "CNN"],
-                    "MAE (dB)": [
-                        lab["metrics"]["baseline"]["mae"],
-                        lab["metrics"]["model"]["mae"],
-                    ],
-                    "RMSE (dB)": [
-                        lab["metrics"]["baseline"]["rmse"],
-                        lab["metrics"]["model"]["rmse"],
-                    ],
-                }
-            )
-            st.caption(
-                "Métricas calculadas em TODOS os pixels artificialmente ocultados, antes da abstenção. Retirar estimativas da visualização não melhora essas métricas. Este caso demonstrativo não representa uma avaliação independente."
-            )
+                error = np.where(np.asarray(lab["artificial_mask"], dtype=bool),
+                                 np.abs(np.asarray(lab["model"], dtype=float) - np.asarray(lab["reference"], dtype=float)), np.nan)
+                chart(error, depth, "Erro absoluto · apenas lacunas simuladas")
+            with c:
+                signal = np.where(np.asarray(lab["artificial_mask"], dtype=bool),
+                                  np.asarray(lab["uncertainty_score"], dtype=float), np.nan)
+                chart(signal, depth, "Divergência · sem calibração", categorical=True)
         with st.expander("Roteiro de apresentação · 45 segundos"):
             st.write(
-                "1. Mostre a lacuna simulada. 2. Selecione Maior cobertura para ver as estimativas. 3. Selecione Mais revisão para deixar parte do trecho em aberto. 4. Revele o original para comparar. 5. Explique que o sinal ainda não é calibrado e que o geólogo decide."
+                "1. Compare o original e a lacuna simulada. 2. Mostre a previsão bruta. 3. Alterne Maior cobertura e Mais revisão. 4. Observe a cobertura e os erros, sem confundir estimativas com medições. 5. Explique que o sinal ainda não é calibrado e que o geólogo decide."
             )
             st.caption(
                 f"Caso reprodutível: {well_id}, primeira linha {start}, {count} linhas, máscara {kind}, fração {fraction}, semente {seed}. Modelo {sha[:12]}."
