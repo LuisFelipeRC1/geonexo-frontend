@@ -18,11 +18,12 @@ def resolve_model_config(secrets=None, environ=None) -> tuple[str, str, str | No
     return str(repo_id), str(revision), str(token) if token else None
 
 
-def load_demo_catalog(cache_directory: str | Path | None = None):
+def load_demo_catalog(cache_directory: str | Path | None = None, well_id: str | None = None):
     cache_directory = Path(cache_directory or Path(__file__).resolve().parent / ".cache" / "waid")
     cache_directory.mkdir(parents=True, exist_ok=True)
     wells = {}
-    for well_id, (_, prefix) in WELLS.items():
+    selected = {well_id: WELLS[well_id]} if well_id else WELLS
+    for well_id, (_, prefix) in selected.items():
         sample_path = cache_directory / f"{prefix}_amp_sample.csv"
         download_waid_sample(well_id, rows=240, destination=sample_path)
         wells[well_id] = load_waid_sample(sample_path, well_id)

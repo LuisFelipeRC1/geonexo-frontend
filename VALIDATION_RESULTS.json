@@ -1,0 +1,1748 @@
+{
+  "model_sha": "c18d1a24d48373c64ee9c64f471e9a3510178787",
+  "seconds": 43.24,
+  "cached_policy_seconds": 0.371,
+  "lab_inferences_before_changing_interval": 1,
+  "experiments": [
+    {
+      "well": "tatu22",
+      "mask": "blocks",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 0,
+          "rejected": 2105,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2105,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.40490057757234915,
+              "rmse": 0.6793306487767953,
+              "ssim_global_approx": 0.18406005158984262,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 1.4343677194554563,
+              "rmse": 1.6283181914135338,
+              "ssim_global_approx": -3.687856714060848,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 126,
+          "rejected": 1979,
+          "coverage": 5.985748218527316,
+          "abstention": 94.01425178147268,
+          "before_count": 2105,
+          "after_count": 126,
+          "before": {
+            "baseline": {
+              "mae": 0.40490057757234915,
+              "rmse": 0.6793306487767953,
+              "ssim_global_approx": 0.18406005158984262,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 1.4343677194554563,
+              "rmse": 1.6283181914135338,
+              "ssim_global_approx": -3.687856714060848,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.2236899118574838,
+              "rmse": 1.9775142647478872,
+              "ssim_global_approx": -0.09355492479127703,
+              "pixels": 126
+            },
+            "model": {
+              "mae": 2.323444396730453,
+              "rmse": 2.785517155092148,
+              "ssim_global_approx": -1.1697666307370285,
+              "pixels": 126
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 2105,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2105,
+          "after_count": 2105,
+          "before": {
+            "baseline": {
+              "mae": 0.40490057757234915,
+              "rmse": 0.6793306487767953,
+              "ssim_global_approx": 0.18406005158984262,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 1.4343677194554563,
+              "rmse": 1.6283181914135338,
+              "ssim_global_approx": -3.687856714060848,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.40490057757234915,
+              "rmse": 0.6793306487767953,
+              "ssim_global_approx": 0.18406005158984262,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 1.4343677194554563,
+              "rmse": 1.6283181914135338,
+              "ssim_global_approx": -3.687856714060848,
+              "pixels": 2105
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "tatu22",
+      "mask": "stripes",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 0,
+          "rejected": 2048,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2048,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.3648690818808973,
+              "rmse": 0.6671115116348578,
+              "ssim_global_approx": 0.8200355613889876,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.611111864913255,
+              "rmse": 1.0353434523396015,
+              "ssim_global_approx": 0.5665303363088763,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 152,
+          "rejected": 1896,
+          "coverage": 7.421875,
+          "abstention": 92.578125,
+          "before_count": 2048,
+          "after_count": 152,
+          "before": {
+            "baseline": {
+              "mae": 0.3648690818808973,
+              "rmse": 0.6671115116348578,
+              "ssim_global_approx": 0.8200355613889876,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.611111864913255,
+              "rmse": 1.0353434523396015,
+              "ssim_global_approx": 0.5665303363088763,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.2498632669448853,
+              "rmse": 1.8595546176481987,
+              "ssim_global_approx": 0.7866384633267152,
+              "pixels": 152
+            },
+            "model": {
+              "mae": 2.0199151603799117,
+              "rmse": 2.986433763796656,
+              "ssim_global_approx": 0.4496942798758722,
+              "pixels": 152
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 2048,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2048,
+          "after_count": 2048,
+          "before": {
+            "baseline": {
+              "mae": 0.3648690818808973,
+              "rmse": 0.6671115116348578,
+              "ssim_global_approx": 0.8200355613889876,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.611111864913255,
+              "rmse": 1.0353434523396015,
+              "ssim_global_approx": 0.5665303363088763,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.3648690818808973,
+              "rmse": 0.6671115116348578,
+              "ssim_global_approx": 0.8200355613889876,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.611111864913255,
+              "rmse": 1.0353434523396015,
+              "ssim_global_approx": 0.5665303363088763,
+              "pixels": 2048
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "tatu22",
+      "mask": "scattered",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 0,
+          "rejected": 2054,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2054,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.34781167476992064,
+              "rmse": 0.6577784425473597,
+              "ssim_global_approx": 0.7742191362943234,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.45847151086764537,
+              "rmse": 0.8573827696307823,
+              "ssim_global_approx": 0.6164010933764393,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 88,
+          "rejected": 1966,
+          "coverage": 4.284323271665044,
+          "abstention": 95.71567672833496,
+          "before_count": 2054,
+          "after_count": 88,
+          "before": {
+            "baseline": {
+              "mae": 0.34781167476992064,
+              "rmse": 0.6577784425473597,
+              "ssim_global_approx": 0.7742191362943234,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.45847151086764537,
+              "rmse": 0.8573827696307823,
+              "ssim_global_approx": 0.6164010933764393,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.7982465787367388,
+              "rmse": 2.413717523044937,
+              "ssim_global_approx": 0.5139710012969776,
+              "pixels": 88
+            },
+            "model": {
+              "mae": 2.3239258202639492,
+              "rmse": 3.2593001083572384,
+              "ssim_global_approx": 0.11378724273277663,
+              "pixels": 88
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 2054,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2054,
+          "after_count": 2054,
+          "before": {
+            "baseline": {
+              "mae": 0.34781167476992064,
+              "rmse": 0.6577784425473597,
+              "ssim_global_approx": 0.7742191362943234,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.45847151086764537,
+              "rmse": 0.8573827696307823,
+              "ssim_global_approx": 0.6164010933764393,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.34781167476992064,
+              "rmse": 0.6577784425473597,
+              "ssim_global_approx": 0.7742191362943234,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.45847151086764537,
+              "rmse": 0.8573827696307823,
+              "ssim_global_approx": 0.6164010933764393,
+              "pixels": 2054
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "antilope25",
+      "mask": "blocks",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 0,
+          "rejected": 2105,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2105,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 3.018857798743064,
+              "rmse": 4.349117910633354,
+              "ssim_global_approx": 0.8881137811535749,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 6.820509125239209,
+              "rmse": 9.069555043427856,
+              "ssim_global_approx": 0.5134290294968533,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 1049,
+          "rejected": 1056,
+          "coverage": 49.83372921615202,
+          "abstention": 50.16627078384798,
+          "before_count": 2105,
+          "after_count": 1049,
+          "before": {
+            "baseline": {
+              "mae": 3.018857798743064,
+              "rmse": 4.349117910633354,
+              "ssim_global_approx": 0.8881137811535749,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 6.820509125239209,
+              "rmse": 9.069555043427856,
+              "ssim_global_approx": 0.5134290294968533,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 3.312370893161023,
+              "rmse": 4.768567899790753,
+              "ssim_global_approx": 0.8360043936858118,
+              "pixels": 1049
+            },
+            "model": {
+              "mae": 7.555514857478376,
+              "rmse": 9.863129903988646,
+              "ssim_global_approx": 0.29840614406051846,
+              "pixels": 1049
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 2105,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2105,
+          "after_count": 2105,
+          "before": {
+            "baseline": {
+              "mae": 3.018857798743064,
+              "rmse": 4.349117910633354,
+              "ssim_global_approx": 0.8881137811535749,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 6.820509125239209,
+              "rmse": 9.069555043427856,
+              "ssim_global_approx": 0.5134290294968533,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 3.018857798743064,
+              "rmse": 4.349117910633354,
+              "ssim_global_approx": 0.8881137811535749,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 6.820509125239209,
+              "rmse": 9.069555043427856,
+              "ssim_global_approx": 0.5134290294968533,
+              "pixels": 2105
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "antilope25",
+      "mask": "stripes",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 0,
+          "rejected": 2048,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2048,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 2.499795849013026,
+              "rmse": 3.663506016889096,
+              "ssim_global_approx": 0.9282299110828973,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 3.393022522723186,
+              "rmse": 4.4289000624406025,
+              "ssim_global_approx": 0.8951082268169811,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 1155,
+          "rejected": 893,
+          "coverage": 56.396484375,
+          "abstention": 43.603515625,
+          "before_count": 2048,
+          "after_count": 1155,
+          "before": {
+            "baseline": {
+              "mae": 2.499795849013026,
+              "rmse": 3.663506016889096,
+              "ssim_global_approx": 0.9282299110828973,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 3.393022522723186,
+              "rmse": 4.4289000624406025,
+              "ssim_global_approx": 0.8951082268169811,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 2.927858056934365,
+              "rmse": 4.211455328007761,
+              "ssim_global_approx": 0.8395358795948045,
+              "pixels": 1155
+            },
+            "model": {
+              "mae": 3.664054999077991,
+              "rmse": 4.895443495020424,
+              "ssim_global_approx": 0.7831808550585352,
+              "pixels": 1155
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 2048,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2048,
+          "after_count": 2048,
+          "before": {
+            "baseline": {
+              "mae": 2.499795849013026,
+              "rmse": 3.663506016889096,
+              "ssim_global_approx": 0.9282299110828973,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 3.393022522723186,
+              "rmse": 4.4289000624406025,
+              "ssim_global_approx": 0.8951082268169811,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 2.499795849013026,
+              "rmse": 3.663506016889096,
+              "ssim_global_approx": 0.9282299110828973,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 3.393022522723186,
+              "rmse": 4.4289000624406025,
+              "ssim_global_approx": 0.8951082268169811,
+              "pixels": 2048
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "antilope25",
+      "mask": "scattered",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 0,
+          "rejected": 2054,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2054,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 1.9304267486599078,
+              "rmse": 2.786857447059392,
+              "ssim_global_approx": 0.9602619109645197,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 2.9908532482456733,
+              "rmse": 4.076033116523174,
+              "ssim_global_approx": 0.9149933546885007,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 809,
+          "rejected": 1245,
+          "coverage": 39.386562804284324,
+          "abstention": 60.613437195715676,
+          "before_count": 2054,
+          "after_count": 809,
+          "before": {
+            "baseline": {
+              "mae": 1.9304267486599078,
+              "rmse": 2.786857447059392,
+              "ssim_global_approx": 0.9602619109645197,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 2.9908532482456733,
+              "rmse": 4.076033116523174,
+              "ssim_global_approx": 0.9149933546885007,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 2.4103796014605994,
+              "rmse": 3.4281804292234344,
+              "ssim_global_approx": 0.8406849215068208,
+              "pixels": 809
+            },
+            "model": {
+              "mae": 3.0061176267023137,
+              "rmse": 4.1467649855463,
+              "ssim_global_approx": 0.766896719823829,
+              "pixels": 809
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 2053,
+          "rejected": 1,
+          "coverage": 99.95131450827654,
+          "abstention": 0.04868549172346641,
+          "before_count": 2054,
+          "after_count": 2053,
+          "before": {
+            "baseline": {
+              "mae": 1.9304267486599078,
+              "rmse": 2.786857447059392,
+              "ssim_global_approx": 0.9602619109645197,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 2.9908532482456733,
+              "rmse": 4.076033116523174,
+              "ssim_global_approx": 0.9149933546885007,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.9312182505698072,
+              "rmse": 2.7875279396780566,
+              "ssim_global_approx": 0.960234053294897,
+              "pixels": 2053
+            },
+            "model": {
+              "mae": 2.9902210940697165,
+              "rmse": 4.075926841970267,
+              "ssim_global_approx": 0.9149791135564284,
+              "pixels": 2053
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "antilope37",
+      "mask": "blocks",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 0,
+          "rejected": 2105,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2105,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.10203154104056097,
+              "rmse": 0.1334240976426262,
+              "ssim_global_approx": -0.27201290835320635,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.10904729847670168,
+              "rmse": 0.1355966757742908,
+              "ssim_global_approx": -0.3137751873708916,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 1313,
+          "rejected": 792,
+          "coverage": 62.37529691211402,
+          "abstention": 37.62470308788598,
+          "before_count": 2105,
+          "after_count": 1313,
+          "before": {
+            "baseline": {
+              "mae": 0.10203154104056097,
+              "rmse": 0.1334240976426262,
+              "ssim_global_approx": -0.27201290835320635,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.10904729847670168,
+              "rmse": 0.1355966757742908,
+              "ssim_global_approx": -0.3137751873708916,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.09759976458930825,
+              "rmse": 0.12997624853294867,
+              "ssim_global_approx": -0.32935282358013307,
+              "pixels": 1313
+            },
+            "model": {
+              "mae": 0.09945544484727545,
+              "rmse": 0.12567135569185142,
+              "ssim_global_approx": -0.24275313325439352,
+              "pixels": 1313
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 2105,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2105,
+          "after_count": 2105,
+          "before": {
+            "baseline": {
+              "mae": 0.10203154104056097,
+              "rmse": 0.1334240976426262,
+              "ssim_global_approx": -0.27201290835320635,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.10904729847670168,
+              "rmse": 0.1355966757742908,
+              "ssim_global_approx": -0.3137751873708916,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.10203154104056097,
+              "rmse": 0.1334240976426262,
+              "ssim_global_approx": -0.27201290835320635,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.10904729847670168,
+              "rmse": 0.1355966757742908,
+              "ssim_global_approx": -0.3137751873708916,
+              "pixels": 2105
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "antilope37",
+      "mask": "stripes",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 0,
+          "rejected": 2048,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2048,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.06893164291977882,
+              "rmse": 0.09040447027012147,
+              "ssim_global_approx": 0.4476787454708373,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.07624824531376362,
+              "rmse": 0.09839196653019414,
+              "ssim_global_approx": 0.34576883831131533,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 1679,
+          "rejected": 369,
+          "coverage": 81.982421875,
+          "abstention": 18.017578125,
+          "before_count": 2048,
+          "after_count": 1679,
+          "before": {
+            "baseline": {
+              "mae": 0.06893164291977882,
+              "rmse": 0.09040447027012147,
+              "ssim_global_approx": 0.4476787454708373,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.07624824531376362,
+              "rmse": 0.09839196653019414,
+              "ssim_global_approx": 0.34576883831131533,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.06952185571158195,
+              "rmse": 0.09049249667465423,
+              "ssim_global_approx": 0.3712919390233145,
+              "pixels": 1679
+            },
+            "model": {
+              "mae": 0.07718933587133919,
+              "rmse": 0.09943448904939688,
+              "ssim_global_approx": 0.24090176690275755,
+              "pixels": 1679
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 2048,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2048,
+          "after_count": 2048,
+          "before": {
+            "baseline": {
+              "mae": 0.06893164291977882,
+              "rmse": 0.09040447027012147,
+              "ssim_global_approx": 0.4476787454708373,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.07624824531376362,
+              "rmse": 0.09839196653019414,
+              "ssim_global_approx": 0.34576883831131533,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.06893164291977882,
+              "rmse": 0.09040447027012147,
+              "ssim_global_approx": 0.4476787454708373,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.07624824531376362,
+              "rmse": 0.09839196653019414,
+              "ssim_global_approx": 0.34576883831131533,
+              "pixels": 2048
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "antilope37",
+      "mask": "scattered",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 0,
+          "rejected": 2054,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2054,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.07313022966394174,
+              "rmse": 0.0965838962858928,
+              "ssim_global_approx": 0.37818090060338905,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.08633519611897232,
+              "rmse": 0.11046563211937983,
+              "ssim_global_approx": 0.18659098939646035,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 1215,
+          "rejected": 839,
+          "coverage": 59.152872444011685,
+          "abstention": 40.847127555988315,
+          "before_count": 2054,
+          "after_count": 1215,
+          "before": {
+            "baseline": {
+              "mae": 0.07313022966394174,
+              "rmse": 0.0965838962858928,
+              "ssim_global_approx": 0.37818090060338905,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.08633519611897232,
+              "rmse": 0.11046563211937983,
+              "ssim_global_approx": 0.18659098939646035,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.07549648834354103,
+              "rmse": 0.09990930109609476,
+              "ssim_global_approx": 0.22424661836055637,
+              "pixels": 1215
+            },
+            "model": {
+              "mae": 0.08483561449090149,
+              "rmse": 0.10898045070181014,
+              "ssim_global_approx": 0.0769844133514972,
+              "pixels": 1215
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 2054,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2054,
+          "after_count": 2054,
+          "before": {
+            "baseline": {
+              "mae": 0.07313022966394174,
+              "rmse": 0.0965838962858928,
+              "ssim_global_approx": 0.37818090060338905,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.08633519611897232,
+              "rmse": 0.11046563211937983,
+              "ssim_global_approx": 0.18659098939646035,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.07313022966394174,
+              "rmse": 0.0965838962858928,
+              "ssim_global_approx": 0.37818090060338905,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.08633519611897232,
+              "rmse": 0.11046563211937983,
+              "ssim_global_approx": 0.18659098939646035,
+              "pixels": 2054
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "botorosa47",
+      "mask": "blocks",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 0,
+          "rejected": 2105,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2105,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.22427210139548692,
+              "rmse": 0.29226302465459336,
+              "ssim_global_approx": -0.31377465869701426,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.21160900813666772,
+              "rmse": 0.2551232696454245,
+              "ssim_global_approx": -0.0010903518243026156,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 1228,
+          "rejected": 877,
+          "coverage": 58.33729216152019,
+          "abstention": 41.66270783847981,
+          "before_count": 2105,
+          "after_count": 1228,
+          "before": {
+            "baseline": {
+              "mae": 0.22427210139548692,
+              "rmse": 0.29226302465459336,
+              "ssim_global_approx": -0.31377465869701426,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.21160900813666772,
+              "rmse": 0.2551232696454245,
+              "ssim_global_approx": -0.0010903518243026156,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.23259230623027788,
+              "rmse": 0.3152226045611625,
+              "ssim_global_approx": -0.553818857092268,
+              "pixels": 1228
+            },
+            "model": {
+              "mae": 0.2103243837139117,
+              "rmse": 0.25145290974193096,
+              "ssim_global_approx": 0.01126703849103805,
+              "pixels": 1228
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 2105,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2105,
+          "after_count": 2105,
+          "before": {
+            "baseline": {
+              "mae": 0.22427210139548692,
+              "rmse": 0.29226302465459336,
+              "ssim_global_approx": -0.31377465869701426,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.21160900813666772,
+              "rmse": 0.2551232696454245,
+              "ssim_global_approx": -0.0010903518243026156,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.22427210139548692,
+              "rmse": 0.29226302465459336,
+              "ssim_global_approx": -0.31377465869701426,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 0.21160900813666772,
+              "rmse": 0.2551232696454245,
+              "ssim_global_approx": -0.0010903518243026156,
+              "pixels": 2105
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "botorosa47",
+      "mask": "stripes",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 0,
+          "rejected": 2048,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2048,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.2095019333064556,
+              "rmse": 0.42559090357246676,
+              "ssim_global_approx": 0.034610581197166645,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.20023195259273052,
+              "rmse": 0.42110016805764827,
+              "ssim_global_approx": 0.05487622095753053,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 1484,
+          "rejected": 564,
+          "coverage": 72.4609375,
+          "abstention": 27.5390625,
+          "before_count": 2048,
+          "after_count": 1484,
+          "before": {
+            "baseline": {
+              "mae": 0.2095019333064556,
+              "rmse": 0.42559090357246676,
+              "ssim_global_approx": 0.034610581197166645,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.20023195259273052,
+              "rmse": 0.42110016805764827,
+              "ssim_global_approx": 0.05487622095753053,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.2159724736792058,
+              "rmse": 0.48051247596969754,
+              "ssim_global_approx": -0.010713917841143505,
+              "pixels": 1484
+            },
+            "model": {
+              "mae": 0.20696895784444885,
+              "rmse": 0.474734975217379,
+              "ssim_global_approx": 0.013444851543695457,
+              "pixels": 1484
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 2048,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2048,
+          "after_count": 2048,
+          "before": {
+            "baseline": {
+              "mae": 0.2095019333064556,
+              "rmse": 0.42559090357246676,
+              "ssim_global_approx": 0.034610581197166645,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.20023195259273052,
+              "rmse": 0.42110016805764827,
+              "ssim_global_approx": 0.05487622095753053,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.2095019333064556,
+              "rmse": 0.42559090357246676,
+              "ssim_global_approx": 0.034610581197166645,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 0.20023195259273052,
+              "rmse": 0.42110016805764827,
+              "ssim_global_approx": 0.05487622095753053,
+              "pixels": 2048
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "botorosa47",
+      "mask": "scattered",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 0,
+          "rejected": 2054,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2054,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.20649579019370073,
+              "rmse": 0.3293602679084059,
+              "ssim_global_approx": 0.04229766481329911,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.209331850462322,
+              "rmse": 0.33653358914715314,
+              "ssim_global_approx": 0.00012671134078268143,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 1000,
+          "rejected": 1054,
+          "coverage": 48.685491723466406,
+          "abstention": 51.314508276533594,
+          "before_count": 2054,
+          "after_count": 1000,
+          "before": {
+            "baseline": {
+              "mae": 0.20649579019370073,
+              "rmse": 0.3293602679084059,
+              "ssim_global_approx": 0.04229766481329911,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.209331850462322,
+              "rmse": 0.33653358914715314,
+              "ssim_global_approx": 0.00012671134078268143,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.21114518356323242,
+              "rmse": 0.29245648801008545,
+              "ssim_global_approx": -0.016857461302363097,
+              "pixels": 1000
+            },
+            "model": {
+              "mae": 0.20961401748657227,
+              "rmse": 0.2888651256159192,
+              "ssim_global_approx": 0.007963194949943464,
+              "pixels": 1000
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 2054,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2054,
+          "after_count": 2054,
+          "before": {
+            "baseline": {
+              "mae": 0.20649579019370073,
+              "rmse": 0.3293602679084059,
+              "ssim_global_approx": 0.04229766481329911,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.209331850462322,
+              "rmse": 0.33653358914715314,
+              "ssim_global_approx": 0.00012671134078268143,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.20649579019370073,
+              "rmse": 0.3293602679084059,
+              "ssim_global_approx": 0.04229766481329911,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 0.209331850462322,
+              "rmse": 0.33653358914715314,
+              "ssim_global_approx": 0.00012671134078268143,
+              "pixels": 2054
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "coala88",
+      "mask": "blocks",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 0,
+          "rejected": 2105,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2105,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 1.3158339636342826,
+              "rmse": 1.9869807667113626,
+              "ssim_global_approx": 0.9459296901842497,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 4.517460825097816,
+              "rmse": 5.89913615479443,
+              "ssim_global_approx": 0.5234062185447191,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 635,
+          "rejected": 1470,
+          "coverage": 30.16627078384798,
+          "abstention": 69.83372921615202,
+          "before_count": 2105,
+          "after_count": 635,
+          "before": {
+            "baseline": {
+              "mae": 1.3158339636342826,
+              "rmse": 1.9869807667113626,
+              "ssim_global_approx": 0.9459296901842497,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 4.517460825097816,
+              "rmse": 5.89913615479443,
+              "ssim_global_approx": 0.5234062185447191,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.6905774732274332,
+              "rmse": 2.3861167242166723,
+              "ssim_global_approx": 0.915273908355708,
+              "pixels": 635
+            },
+            "model": {
+              "mae": 5.094846006828969,
+              "rmse": 6.924002981094023,
+              "ssim_global_approx": 0.2865750456270211,
+              "pixels": 635
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2105,
+          "valid": 2105,
+          "hidden_percent": 18.272569444444443,
+          "accepted": 2105,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2105,
+          "after_count": 2105,
+          "before": {
+            "baseline": {
+              "mae": 1.3158339636342826,
+              "rmse": 1.9869807667113626,
+              "ssim_global_approx": 0.9459296901842497,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 4.517460825097816,
+              "rmse": 5.89913615479443,
+              "ssim_global_approx": 0.5234062185447191,
+              "pixels": 2105
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.3158339636342826,
+              "rmse": 1.9869807667113626,
+              "ssim_global_approx": 0.9459296901842497,
+              "pixels": 2105
+            },
+            "model": {
+              "mae": 4.517460825097816,
+              "rmse": 5.89913615479443,
+              "ssim_global_approx": 0.5234062185447191,
+              "pixels": 2105
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "coala88",
+      "mask": "stripes",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 0,
+          "rejected": 2048,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2048,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.7637006556615233,
+              "rmse": 1.1712896203109635,
+              "ssim_global_approx": 0.9794609474431537,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 1.7724382234737277,
+              "rmse": 2.306556206671955,
+              "ssim_global_approx": 0.920351078241104,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 641,
+          "rejected": 1407,
+          "coverage": 31.298828125,
+          "abstention": 68.701171875,
+          "before_count": 2048,
+          "after_count": 641,
+          "before": {
+            "baseline": {
+              "mae": 0.7637006556615233,
+              "rmse": 1.1712896203109635,
+              "ssim_global_approx": 0.9794609474431537,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 1.7724382234737277,
+              "rmse": 2.306556206671955,
+              "ssim_global_approx": 0.920351078241104,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.1640200384321526,
+              "rmse": 1.7102977556118717,
+              "ssim_global_approx": 0.9384438567847264,
+              "pixels": 641
+            },
+            "model": {
+              "mae": 1.9090369606910742,
+              "rmse": 2.649099332578937,
+              "ssim_global_approx": 0.8523190640015682,
+              "pixels": 641
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2048,
+          "valid": 2048,
+          "hidden_percent": 17.77777777777778,
+          "accepted": 2048,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2048,
+          "after_count": 2048,
+          "before": {
+            "baseline": {
+              "mae": 0.7637006556615233,
+              "rmse": 1.1712896203109635,
+              "ssim_global_approx": 0.9794609474431537,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 1.7724382234737277,
+              "rmse": 2.306556206671955,
+              "ssim_global_approx": 0.920351078241104,
+              "pixels": 2048
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.7637006556615233,
+              "rmse": 1.1712896203109635,
+              "ssim_global_approx": 0.9794609474431537,
+              "pixels": 2048
+            },
+            "model": {
+              "mae": 1.7724382234737277,
+              "rmse": 2.306556206671955,
+              "ssim_global_approx": 0.920351078241104,
+              "pixels": 2048
+            }
+          }
+        }
+      ]
+    },
+    {
+      "well": "coala88",
+      "mask": "scattered",
+      "policies": [
+        {
+          "threshold": 0.0,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 0,
+          "rejected": 2054,
+          "coverage": 0.0,
+          "abstention": 100.0,
+          "before_count": 2054,
+          "after_count": 0,
+          "before": {
+            "baseline": {
+              "mae": 0.701093102035411,
+              "rmse": 1.1275383983794642,
+              "ssim_global_approx": 0.9826234539743522,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 1.815580965945644,
+              "rmse": 2.3497686174206356,
+              "ssim_global_approx": 0.9245340624175534,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": null,
+            "model": null
+          }
+        },
+        {
+          "threshold": 0.08,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 610,
+          "rejected": 1444,
+          "coverage": 29.69814995131451,
+          "abstention": 70.3018500486855,
+          "before_count": 2054,
+          "after_count": 610,
+          "before": {
+            "baseline": {
+              "mae": 0.701093102035411,
+              "rmse": 1.1275383983794642,
+              "ssim_global_approx": 0.9826234539743522,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 1.815580965945644,
+              "rmse": 2.3497686174206356,
+              "ssim_global_approx": 0.9245340624175534,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 1.1046797560863808,
+              "rmse": 1.5835313523708678,
+              "ssim_global_approx": 0.914040956067434,
+              "pixels": 610
+            },
+            "model": {
+              "mae": 1.6429159082350184,
+              "rmse": 2.2282793839274446,
+              "ssim_global_approx": 0.8297929565037436,
+              "pixels": 610
+            }
+          }
+        },
+        {
+          "threshold": 0.2,
+          "total": 2054,
+          "valid": 2054,
+          "hidden_percent": 17.82986111111111,
+          "accepted": 2054,
+          "rejected": 0,
+          "coverage": 100.0,
+          "abstention": 0.0,
+          "before_count": 2054,
+          "after_count": 2054,
+          "before": {
+            "baseline": {
+              "mae": 0.701093102035411,
+              "rmse": 1.1275383983794642,
+              "ssim_global_approx": 0.9826234539743522,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 1.815580965945644,
+              "rmse": 2.3497686174206356,
+              "ssim_global_approx": 0.9245340624175534,
+              "pixels": 2054
+            }
+          },
+          "after": {
+            "baseline": {
+              "mae": 0.701093102035411,
+              "rmse": 1.1275383983794642,
+              "ssim_global_approx": 0.9826234539743522,
+              "pixels": 2054
+            },
+            "model": {
+              "mae": 1.815580965945644,
+              "rmse": 2.3497686174206356,
+              "ssim_global_approx": 0.9245340624175534,
+              "pixels": 2054
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

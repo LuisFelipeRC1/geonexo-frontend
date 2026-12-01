@@ -49,6 +49,14 @@ No Community Cloud, `.streamlit/config.toml` desativa o file watcher, que não �
 
 O bundle atual está publicado em `LuisFelipeRC/geonexo-models`. A entrada padrão é a Demonstração guiada, com lacuna artificial, duas políticas de revisão e original revelável. Veja o [roteiro e medidas de desempenho](DEMO.md).
 
+### Comparar e voltar ao recorte completo
+
+A demonstração abre em **Maior cobertura**. Os quatro painéis mostram original revelável, entrada incompleta, previsão bruta e resultado após revisão, com zoom sincronizado e escala comum. Use **Restaurar zoom dos quatro gráficos** para voltar; cada gráfico individual também tem **Restaurar imagem completa**.
+
+As métricas mostram erro junto com cobertura e comparam CNN/OpenCV nos mesmos pixels. Histograma, curva de cobertura e mapas extras são abertos sob demanda. Zero cobertura significa métrica não aplicável. Alertas podem ser localizados na imagem original com contorno e contexto.
+
+O app baixa apenas o poço escolhido. Exploração, alertas e imagens sem lacunas não carregam os pesos. Veja [validação técnica e visual](VALIDATION.md), [decisões](DECISIONS.md) e [roteiro para a banca](DEMO.md). TATU-22 é treinamento do modelo v1; o caso não demonstra generalização ou superioridade.
+
 O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
 
 ## 🧪 Escopo do MVP
@@ -166,3 +174,9 @@ GeoNexo é um **protótipo de pesquisa e demonstração**, não uma ferramenta c
 *Nem toda lacuna pode ser preenchida. Toda incerteza pode ser mostrada.*
 
 </div>
+
+## Exemplo natural auditado — 2026-12-01
+
+Em **IA e incerteza**, ative **Ver lacuna natural · ANTILOPE-37**. A auditoria integral dos 62 arquivos AMP (560.460 linhas) encontrou somente 360 células ausentes: as duas últimas linhas de AMP09. O motor carrega as últimas 64 linhas em cache, sem inventar máscara. Trata-se de lacuna terminal, sem contexto abaixo e sem referência verdadeira: MAE/RMSE não são exibidos. A documentação e o relatório por arquivo estão no backend em `docs/WAID_MISSING_AUDIT.json`.
+
+O backend compatível é `972a05d33da98ad6a9e0631dd3f17a172573472e`, com 23 testes aprovados. AppTest real validou o carregamento e mudança de limiar, inclusive 360 retirados em limiar zero. Suite integrada final: 43,24 s, interação de política em cache 0,371 s nesta máquina; sem novo treinamento.
