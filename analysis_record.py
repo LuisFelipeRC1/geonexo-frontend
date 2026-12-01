@@ -21,12 +21,15 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
     produced=np.asarray(raw['reconstruction'],float).copy() if raw else None
     candidates,scores=inspection_candidates(original,depth,output,raw is not None)
     params=parameters or {}
+    engine_requirement=next(line for line in Path(__file__).with_name('requirements.txt').read_text().splitlines() if line.startswith('geonexo-engine'))
+    engine_revision=engine_requirement.rsplit('@',1)[-1]
+    runtime_versions={'python':platform.python_version(),'numpy':version('numpy'),'torch':version('torch'),'engine':version('geonexo-engine')}
     payload={'well_id':well.well_id,'file':source_file,'source_revision':WAID_REVISION,
              'model':model,'parameters':params,'start':start,'rows':len(depth),'display_limits':limits,'colorscale':colorscale,
+             'engine_revision':engine_revision,'runtime_versions':runtime_versions,
              'depth_hash':hashlib.sha256(depth.tobytes()).hexdigest(),
              'original_hash':hashlib.sha256(original.tobytes()).hexdigest()}
     identity=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()[:16]
-    engine_requirement=next(line for line in Path(__file__).with_name('requirements.txt').read_text().splitlines() if line.startswith('geonexo-engine'))
     return {'analysis_id':identity,'created_utc':datetime.now(timezone.utc).isoformat(),
         'well_id':well.well_id,'well_name':well.well_name,'source':well.source,'source_file':source_file,
         'source_revision':WAID_REVISION,'row_start':start,'depth':depth,'original':original,'raw':produced,
@@ -35,8 +38,7 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
         'signal':np.asarray(raw['uncertainty_score'],float) if raw else None,'anomaly_score':scores,
         'integrity':integrity_counts(original,produced,output if raw else None),
         'candidates':candidates,'model':model,'parameters':params,'limits':limits,'colorscale':colorscale,
-        'engine_revision':engine_requirement.rsplit('@',1)[-1],
-        'runtime_versions':{'python':platform.python_version(),'numpy':version('numpy'),'torch':version('torch'),'engine':version('geonexo-engine')},
+        'engine_revision':engine_revision,'runtime_versions':runtime_versions,
         'limitations':LIMITATIONS,'scope':'Intervalo carregado; não representa o poço completo.'}
 
 
