@@ -66,3 +66,14 @@ def test_session_capacity_never_silently_evicts_saved_observations():
     notes['c']={'region':{'status':'Revisado'}}
     assert not store_snapshot(records,notes,{'analysis_id':'d'},limit=2)
     assert list(records)==['a','c']
+
+def test_unprocessed_report_identifies_inspection_and_does_not_duplicate_image():
+    original=np.ones((16,20));depth=np.arange(16,dtype=float)
+    well=WellImage('tatu22','TATU-22',depth,original,tuple(map(str,range(20))))
+    snap=create_snapshot(well,original,depth,0,'tatu22_AMP00.csv',limits=(0.,2.))
+    assert json.loads(metadata_json(snap,{}))['reconstruction_performed'] is False
+    reader=PdfReader(io.BytesIO(report_pdf(snap,{})))
+    text=' '.join(p.extract_text() for p in reader.pages)
+    assert 'Inspeção sem reconstrução' in text
+    assert 'Saída após política de revisão' not in text
+    assert sum(len(p.images) for p in reader.pages)==1

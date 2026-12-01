@@ -61,6 +61,8 @@ button('Iniciar inspeção deste poço')
 assert app.radio(key='module').value=='Estação de análise'
 assert not calls
 assert not app.session_state['records'][app.session_state['selected_analysis']]['model']
+assert len(app.get('plotly_chart'))==1
+assert not any(b.label=='Executar reconstrução' for b in app.button)
 # Session inspection and export without inference.
 module('Relatórios');button('Preparar relatório PDF e matrizes')
 assert app.session_state['exports']['pdf'].startswith(b'%PDF')
@@ -94,6 +96,7 @@ next(r for r in app.radio if r.label=='Política de revisão').set_value('Ajusta
 next(sl for sl in app.slider if sl.label=='Limiar do sinal para revisão').set_value(0.).run();clean()
 assert app.metric[1].value=='0'
 assert 'Não aplicável' in str(app.table[0].value)
+next(r for r in app.radio if r.label=='Comparação científica').set_value('OpenCV e CNN').run();clean()
 next(c for c in app.checkbox if c.label=='Carregar gráficos técnicos').set_value(True).run();clean()
 next(c for c in app.checkbox if c.label=='Abrir mapas de erro e divergência').set_value(True).run();clean()
 assert len(calls)==1

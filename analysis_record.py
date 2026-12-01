@@ -52,6 +52,7 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
         'signal':np.asarray(raw['uncertainty_score'],float) if raw else None,'anomaly_score':scores,
         'integrity':integrity_counts(original,produced,output if raw else None),
         'candidates':candidates,'model':model,'parameters':params,'limits':limits,'colorscale':colorscale,
+        'reconstruction_performed':raw is not None,
         'engine_revision':engine_revision,'runtime_versions':runtime_versions,
         'limitations':LIMITATIONS,'scope':'Intervalo carregado; não representa o poço completo.'}
 

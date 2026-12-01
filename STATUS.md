@@ -15,3 +15,6 @@ PR frontend #14 integrado em 3302238 após CI aprovado; backend #14 integrado em
 Proteção de notas: ao atingir seis snapshots, apenas inspeções sem observações salvas podem ser substituídas automaticamente. Quando todas têm notas, a nova captura é bloqueada com orientação para exportar/remover em Relatórios. Teste específico preserva as anotações. IDs e relatórios incluem revisão do motor e versões de Python/NumPy/PyTorch para rastreabilidade.
 
 Smoke público concluído: inspeção 31948ae13577602d, Python 3.14.10, PyTorch 2.15.0+cpu. CSV baixado contém 11.520 posições: 11.160 medidas preservadas, 261 estimativas e 99 ausentes. PDF de quatro páginas e JSON identificam o modelo c18d1a24d483 e motor 7e699bd. Nenhum serviço pago.
+
+
+Revisão de usabilidade em fix/adaptive-station-navigation: estação adaptativa, seleção compacta, contexto explícito entre módulos, relatório sem imagem duplicada quando não há reconstrução e menu lateral redesenhado. 21 testes frontend e 30 backend aprovados; AppTest real 18,22 s; navegador Docker 1280×800 validou os três fluxos e contexto. V1/limiares preservados; publicação pendente de CI e smoke público.
