@@ -43,3 +43,10 @@ def test_missing_key_and_network_error_keep_local_summary():
     assert answer(snap,'Resumo',api_key='',client_factory=lambda **kwargs: None)['origin']=='Síntese local'
     def failed(**kwargs):raise TimeoutError()
     assert answer(snap,'Resumo',api_key='test',client_factory=failed)['origin']=='Síntese local'
+
+
+def test_local_explanation_uses_selected_alert_message():
+    snap=sample();region=snap['candidates'][0]
+    result=answer(snap,f"Por que {region['label']} foi sinalizada?",region['region_id'],api_key='')
+    assert region['message'] in result['answer']
+    assert region['label'] in result['answer']
