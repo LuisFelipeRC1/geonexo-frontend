@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 from pypdf import PdfReader
 from geonexo.data import WellImage
-from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz
+from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz,store_snapshot
 from reporting import report_pdf,image_png
 
 
@@ -56,3 +56,13 @@ def test_csv_formula_escape_and_missing_notes():
     rows=list(csv.DictReader(io.StringIO(candidates_csv(snap,{rid:{'observation':'=SUM(1,2)'}}).decode('utf-8-sig')),delimiter=';'))
     assert rows[0]['observacao'].startswith("'=")
     assert rows[0]['situacao']=='Pendente'
+
+
+def test_session_capacity_never_silently_evicts_saved_observations():
+    records={'a':{'analysis_id':'a'},'b':{'analysis_id':'b'}}
+    notes={'a':{'region':{'observation':'Preservar trabalho'}}}
+    assert store_snapshot(records,notes,{'analysis_id':'c'},limit=2)
+    assert list(records)==['a','c'] and notes['a']['region']['observation']=='Preservar trabalho'
+    notes['c']={'region':{'status':'Revisado'}}
+    assert not store_snapshot(records,notes,{'analysis_id':'d'},limit=2)
+    assert list(records)==['a','c']

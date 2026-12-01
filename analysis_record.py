@@ -15,6 +15,20 @@ from geonexo.data import WAID_REVISION
 from ui_common import LIMITATIONS
 
 
+def store_snapshot(records, notes, snapshot, limit=6):
+    """Bound memory without silently evicting work that has saved annotations."""
+    aid=snapshot['analysis_id']
+    if aid in records:
+        snapshot['created_utc']=records[aid]['created_utc']
+    elif len(records)>=limit:
+        disposable=next((key for key in records if not notes.get(key)),None)
+        if disposable is None:return False
+        records.pop(disposable)
+        notes.pop(disposable,None)
+    records[aid]=snapshot
+    return True
+
+
 def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None,model=None,parameters=None,limits=None,colorscale='Viridis'):
     original=np.asarray(original,float).copy();depth=np.asarray(depth,float).copy()
     output=np.asarray(reviewed['reconstruction'],float).copy() if reviewed else original.copy()

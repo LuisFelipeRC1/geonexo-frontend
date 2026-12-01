@@ -8,7 +8,7 @@ from geonexo.data import WELLS
 from geonexo.inspection import audit_catalog
 from geonexo.lab_metrics import policy_metrics
 from geonexo_comparison import comparison_figure, paired_figure, image_figure
-from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz
+from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz,store_snapshot
 from runtime import cached_well,cached_raw,cached_lab,active_model,model_config,cached_model
 from ui_common import theme,quality,contrast_controls,reset_control,PLOT_CONFIG,ROLES,MASKS,CATEGORIES,LIMITATIONS
 from ui_validation import display_metrics
@@ -81,10 +81,10 @@ def context_controls():
 
 def remember(snapshot):
     records=st.session_state['records'];aid=snapshot['analysis_id']
-    if aid in records:snapshot['created_utc']=records[aid]['created_utc']
-    records[aid]=snapshot
-    while len(records)>6:
-        oldest=next(iter(records));records.pop(oldest);st.session_state['notes'].pop(oldest,None)
+    if not store_snapshot(records,st.session_state['notes'],snapshot):
+        st.warning('As seis inspeções da sessão possuem revisões salvas. Exporte e remova uma delas em Relatórios antes de registrar outro intervalo. Nenhuma observação foi descartada.')
+        st.button('Abrir relatórios da sessão',on_click=navigate,args=('Relatórios',))
+        st.stop()
     st.session_state['selected_analysis']=aid
     return snapshot
 
@@ -284,6 +284,14 @@ def reports_page():
         a.download_button('Imagem original · PNG',bundle['original_png'],f'geonexo-{aid}-original.png','image/png')
         b.download_button('Resultado revisado · PNG',bundle['output_png'],f'geonexo-{aid}-resultado.png','image/png')
     st.caption('CSV/NPZ preservam valores medidos, estimados e ausentes; PNG/PDF são visualizações. Os originais da fonte não são sobrescritos. O relatório não é um laudo geológico certificado.')
+    with st.expander('Gerenciar memória da sessão'):
+        st.caption('Remover esta inspeção também remove suas observações desta sessão. Exporte os arquivos antes de remover. Nenhum arquivo de origem é alterado.')
+        if st.button('Remover esta inspeção da sessão'):
+            st.session_state['records'].pop(aid,None)
+            st.session_state['notes'].pop(aid,None)
+            st.session_state.pop('exports',None)
+            st.session_state.pop('selected_analysis',None)
+            st.rerun()
 
 
 def validation_page():
