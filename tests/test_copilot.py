@@ -66,3 +66,24 @@ def test_local_explanation_uses_selected_alert_message():
     result=answer(snap,f"Por que {region['label']} foi sinalizada?",region['region_id'],api_key='')
     assert region['message'] in result['answer']
     assert region['label'] in result['answer']
+
+
+def test_known_alert_label_is_allowed_but_new_numbers_are_rejected():
+    snap=sample();region=snap['candidates'][0]
+    payload={'answer':f"Revise {region['label']} e confirme com o especialista.",
+             'evidence_ids':[f"alert:{region['region_id']}"],
+             'focus_region':region['region_id'],'limitations':[]}
+    valid=answer(snap,'O que revisar primeiro?',api_key='test',client_factory=fake_client(payload))
+    assert valid['origin']=='Gemini'
+    payload['answer']='A precisão é 99%.'
+    invalid=answer(snap,'O que revisar primeiro?',api_key='test',client_factory=fake_client(payload))
+    assert invalid['origin']=='Síntese local'
+    assert invalid['fallback_reason']=='Texto numérico sem validação determinística.'
+
+
+def test_http_failure_exposes_status_without_secret():
+    class ApiError(Exception):status_code=429
+    def failed(**kwargs):raise ApiError('private key in raw exception')
+    result=answer(sample(),'Resumir o poço',api_key='secret-test',client_factory=failed)
+    assert result['fallback_reason']=='Gemini retornou HTTP 429.'
+    assert 'secret-test' not in str(result)

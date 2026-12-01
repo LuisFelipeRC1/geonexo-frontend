@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 
 MODEL_DEFAULT = 'gemini-3.1-flash-lite'
 GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/openai/'
@@ -73,34 +74,42 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
         return {'answer':'Copilot local: fonte não autorizada para envio externo. Analise os indicadores na estação.',
                 'evidence_ids':[],'focus_region':None,'limitations':['Dados próprios não enviados à API.'],'origin':'Síntese local'}
     fallback=local_answer(evidence,question,selected_id)
+    def local(reason):return {**fallback,'fallback_reason':reason}
     key=api_key or _setting('GEMINI_API_KEY')
-    if not key:return fallback
+    if not key:return local('GEMINI_API_KEY não encontrado nos Secrets do app.')
     # Free text may contain an industrial secret. Transmit only a fixed intent.
     lowered=question.casefold()
     if 'por que' in lowered or 'sinaliz' in lowered:remote_question='Explique o alerta selecionado com as evidências fornecidas.'
     elif 'revis' in lowered or 'prior' in lowered:remote_question='Qual alerta deve ser revisado primeiro e por quê?'
     elif 'resum' in lowered or 'síntese' in lowered or 'poço' in lowered:remote_question='Resuma esta inspeção usando os indicadores fornecidos.'
     elif 'confi' in lowered or 'incerte' in lowered:remote_question='Explique as limitações da inferência e do sinal experimental.'
-    else:return fallback
+    else:return local('Pergunta fora das intenções permitidas para envio externo.')
     try:
         if client_factory is None:
             from openai import OpenAI
             client_factory=OpenAI
         client=client_factory(api_key=key,base_url=GEMINI_ENDPOINT,timeout=12.0,max_retries=0)
+        allowed={f"alert:{a['id']}" for a in evidence['alerts']}|{f'metric:{name}' for name in evidence['integrity']}
         reply=client.chat.completions.create(model=model or _setting('GEMINI_MODEL',MODEL_DEFAULT),
             messages=[{'role':'system','content':SYSTEM},
                       {'role':'user','content':json.dumps({'evidence':evidence,'selected_alert_id':selected_id,
+                                                           'allowed_evidence_ids':sorted(allowed),
                                                            'question':remote_question},ensure_ascii=False,allow_nan=False)}],
             response_format={'type':'json_object'},max_tokens=420)
         data=json.loads(reply.choices[0].message.content)
-        allowed={f"alert:{a['id']}" for a in evidence['alerts']}|{f'metric:{name}' for name in evidence['integrity']}
         ids=data.get('evidence_ids')
-        if not isinstance(data.get('answer'),str) or not data['answer'].strip() or not isinstance(ids,list) or not ids or any(i not in allowed for i in ids):return fallback
+        if not isinstance(data.get('answer'),str) or not data['answer'].strip() or not isinstance(ids,list) or not ids or any(i not in allowed for i in ids):return local('Resposta sem evidências válidas.')
         focus=data.get('focus_region')
         if focus not in {a['id'] for a in evidence['alerts']}:focus=None
         # Numerics are displayed only by the deterministic UI, never taken from model prose.
-        if any(char.isdigit() for char in data['answer']):return fallback
+        prose=data['answer']
+        for label in {a['label'] for a in evidence['alerts']}:
+            prose=prose.replace(label,'')
+        if re.search(r'\d',prose):return local('Texto numérico sem validação determinística.')
         return {'answer':data['answer'][:1800],'evidence_ids':ids,'focus_region':focus,
                 'limitations':[str(x)[:180] for x in data.get('limitations',[])[:3]],'origin':'Gemini'}
-    except Exception:
-        return fallback
+    except Exception as exc:
+        status=getattr(exc,'status_code',None)
+        if isinstance(status,int) and 400<=status<600:return local(f'Gemini retornou HTTP {status}.')
+        if isinstance(exc,(ValueError,KeyError,IndexError,TypeError)):return local('Formato de resposta Gemini inválido.')
+        return local('Gemini não respondeu dentro do limite de rede/tempo.')

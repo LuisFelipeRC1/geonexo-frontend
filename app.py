@@ -304,6 +304,8 @@ def review_page():
                 for turn in st.session_state.get('copilot-history-'+aid,[]):
                     st.markdown('**Pergunta:** '+turn['question'])
                     st.write(turn['response']['answer']);st.caption('Origem: '+turn['response']['origin'])
+                    if turn['response'].get('fallback_reason'):
+                        st.caption('Motivo do fallback: '+turn['response']['fallback_reason'])
                 focus_label=next((i['label'] for i in items if i['region_id']==response['focus_region']),None)
                 if focus_label and st.button('Localizar '+focus_label,key='copilot-focus-'+aid):
                     st.session_state[focus_key]=response['focus_region'];st.rerun()
