@@ -2,3 +2,10 @@
 # The hosted app is immutable between Git deployments; file watching is unnecessary.
 # Disabling it also avoids Streamlit probing torch.classes as a namespace package.
 fileWatcherType = "none"
+
+[theme]
+base = "light"
+primaryColor = "#26765d"
+backgroundColor = "#f4f7f5"
+secondaryBackgroundColor = "#e7efea"
+textColor = "#183b35"

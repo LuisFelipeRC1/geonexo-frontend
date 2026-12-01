@@ -47,7 +47,7 @@ O app baixa as amostras WAID de uma revisão fixada e os pesos/metadata/métrica
 
 No Community Cloud, `.streamlit/config.toml` desativa o file watcher, que não é necessário entre deploys e pode falhar ao inspecionar `torch.classes`. `pyarrow<25` acompanha o ajuste aplicado pelo Cloud para evitar a versão com falha conhecida em Python 3.14.
 
-O bundle atual está publicado em `LuisFelipeRC/geonexo-models`; veja [`PENDENCIAS_USUARIO.md`](PENDENCIAS_USUARIO.md) para o clique final de deploy.
+O bundle atual está publicado em `LuisFelipeRC/geonexo-models`. A entrada padrão é a Demonstração guiada, com lacuna artificial, duas políticas de revisão e original revelável. Veja o [roteiro e medidas de desempenho](DEMO.md).
 
 O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
 
