@@ -101,6 +101,16 @@ def retained_metrics(lab, reviewed):
     return backend_metrics(lab, reviewed)
 
 
+def method_comparison_figure(lab,depth,limits,revision='initial',colorscale='Viridis'):
+    """Scientific view of reference, masked input, OpenCV and raw CNN on shared axes."""
+    presentation={**lab,'model':lab['baseline']}
+    raw={'reconstruction':lab['model'],'abstained_mask':np.zeros_like(lab['artificial_mask'],dtype=bool)}
+    fig=comparison_figure(presentation,raw,depth,limits,False,revision,True,colorscale)
+    fig.layout.annotations[2].text='03 · OpenCV · previsão bruta'
+    fig.layout.annotations[3].text='04 · CNN · previsão bruta'
+    return fig
+
+
 def image_figure(values, depth, title, limits=None, unit="AMP · dB", revision="initial", focus=None, abstained=None, alerts=None):
     values, depth = np.asarray(values, float), np.asarray(depth, float)
     fig = go.Figure(go.Heatmap(z=values, x=np.arange(values.shape[1]), y=depth,

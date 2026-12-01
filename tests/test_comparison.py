@@ -109,3 +109,14 @@ def test_operational_pair_links_axes_and_preserves_missing_reviewed_values():
     traces=[t for t in fig.data if t.type=='heatmap' and t.coloraxis=='coloraxis']
     assert len(traces)==2 and np.isnan(traces[1].z[1,2])
     assert fig.layout.coloraxis.cmin==0 and fig.layout.coloraxis.cmax==11
+
+def test_method_comparison_preserves_baseline_and_cnn_on_shared_reference():
+    from geonexo_comparison import method_comparison_figure
+    lab,reviewed=sample()
+    lab['baseline']=np.asarray(lab['reference'])+1
+    fig=method_comparison_figure(lab,[10,11,12],(0,11))
+    panels=[t for t in fig.data if t.type=='heatmap' and t.coloraxis=='coloraxis']
+    np.testing.assert_array_equal(panels[2].z,lab['baseline'])
+    np.testing.assert_array_equal(panels[3].z,lab['model'])
+    assert fig.layout.annotations[2].text.startswith('03 · OpenCV')
+    assert fig.layout.xaxis4.matches=='x'

@@ -27,3 +27,12 @@ V1 preservado: campo receptivo 7×7, perda de textura, desempenho misto e sinal 
 Sem alegação de economia, precisão operacional, certificação ou valor financeiro comprovado. Uso industrial privado, autenticação e histórico persistente exigem evolução própria. Licença do código ainda não definida; não confundir com CC BY 4.0 dos dados WAID.
 
 Inspeções anotadas não são descartadas automaticamente pelo limite de seis snapshots. Exporte e use Gerenciar memória da sessão em Relatórios quando necessário. A proteção não substitui persistência: encerrar a sessão ainda pode perder dados.
+
+
+## Estação adaptativa e navegação compacta
+
+Ausência é obtida da matriz do intervalo efetivo. Sem lacunas, a estação apresenta uma imagem e não oferece reconstrução/limiar. Lacunas naturais são destacadas antes da inferência, acionada explicitamente; somente depois há comparação e política. Experimentos artificiais permanecem em Validação. station_presentation.py monta figuras a partir do snapshot, sem reproduzir algoritmos do motor.
+
+Poço, arquivo e intervalo são seletores primários; parâmetros de linha/DEPTH ficam em Ajustar e camadas/contraste/política em Visualização e parâmetros. Revisão e exportação recebem analysis_id explícito e seletor próprio por módulo, impedindo que a escolha anterior de outro relatório substitua o intervalo enviado. reconstruction_performed diferencia inspeção de reconstrução em JSON e PDF; inspeções completas não duplicam a imagem no relatório.
+
+Menu lateral mantém os controles radio nativos e seus nomes acessíveis, com numeração, destaque de seleção e foco, rótulos completos, identidade GeoNexo e status compacto. O CSS é de apresentação e não muda regras científicas.

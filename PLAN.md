@@ -22,3 +22,13 @@
 ## P2 — não iniciado
 
 Dados próprios, processamento em lote, histórico persistente, autenticação, integrações e implantação privada. Não fazem parte da aparência comercial sem implementação real.
+
+
+## Ajustes de usabilidade e painel lateral
+
+- [x] Estação adaptativa: imagem única sem lacunas; lacunas destacadas antes de execução explícita; camadas após reconstrução.
+- [x] Seleção compacta e parâmetros recolhidos; intervalos com ausência real identificados.
+- [x] Snapshot exato em revisão/exportação; relatório distingue inspeção de reconstrução.
+- [x] Menu lateral com marca, numeração, seleção evidente e status compacto.
+- [x] Testes automatizados e navegador local em notebook; PDF sem duplicação renderizado.
+- [ ] CI, integração e smoke público desta revisão.

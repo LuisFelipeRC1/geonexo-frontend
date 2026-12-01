@@ -57,7 +57,9 @@ def report_pdf(snapshot,notes):
     model=snapshot['model'] or {'version':'Não executado','sha':'Não aplicável'}
     for label,value in [('Análise',snapshot['analysis_id']),('Data (UTC)',snapshot['created_utc']),('Intervalo DEPTH',f"{snapshot['depth'][0]:.5f} - {snapshot['depth'][-1]:.5f}"),
         ('Recorte',f"{snapshot['original'].shape[0]} linhas × {snapshot['original'].shape[1]} amostras; primeira linha local {snapshot['row_start']}"),
-        ('Fonte',snapshot['source']),('Revisão WAID',snapshot['source_revision']),('Modelo',model.get('version')),('Revisão do modelo',model.get('sha')),
+        ('Fonte',snapshot['source']),('Revisão WAID',snapshot['source_revision']),
+        ('Processamento','Reconstrução executada' if snapshot['reconstruction_performed'] else 'Inspeção sem reconstrução; medições preservadas'),
+        ('Modelo',model.get('version')),('Revisão do modelo',model.get('sha')),
         ('Revisão do motor',snapshot['engine_revision']),('Runtime',str(snapshot['runtime_versions'])),
         ('Parâmetros',str(snapshot['parameters'])),('Escala visual',f"{snapshot['colorscale']}; {float(snapshot['limits'][0]):.4f} a {float(snapshot['limits'][1]):.4f} dB; extremos podem saturar em contraste por percentil")]:
         story.extend([p(f'{label}: {value}'),Spacer(1,2*mm)])
@@ -69,7 +71,9 @@ def report_pdf(snapshot,notes):
     story.append(p(f"Ausência: {stats['missing_image_percent']:.2f}% da imagem. Cobertura da lacuna: "+(f'{coverage:.2f}%' if coverage is not None else 'Não aplicável - sem lacuna.')))
     story.append(p('Cobertura não é precisão. Sem referência verdadeira nas lacunas naturais, não se calcula MAE/RMSE.'))
     story.extend([PageBreak(),p('Imagens do intervalo','Heading1')])
-    for key,title,overlay in [('original','Original - medições preservadas',False),('reconstruction','Saída após política de revisão',True)]:
+    panels=[('original','Original - medições preservadas',False)]
+    if snapshot['reconstruction_performed']:panels.append(('reconstruction','Saída após política de revisão',True))
+    for key,title,overlay in panels:
         story.extend([p(title,'Heading2'),PDFImage(io.BytesIO(image_png(snapshot,key,overlay)),width=174*mm,height=65.25*mm)])
     story.append(p('Cores: AMP em dB, escala compartilhada. Fundo escuro: sem valor. Âmbar: estimativa retirada para revisão. Profundidade na unidade publicada; horizontal em índices, não graus.'))
     story.append(p('Limitações metodológicas','Heading2'));story.append(p(snapshot['limitations']))

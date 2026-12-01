@@ -81,3 +81,14 @@ Backend PR #14 integrado em 83b7f2d; frontend PR #14 integrado em 3302238, após
 PDF, CSV e JSON foram gerados e baixados pelo navegador do Cloud. Inspeção `31948ae13577602d`: CSV com 11.520 linhas/posições, sendo 11.160 medidas, 261 estimadas e 99 ausentes. Todos os valores originais medidos coincidem com a saída revisada. JSON registra modelo c18d1a24d48373c64ee9c64f471e9a3510178787, motor 7e699bd566772776c1d369966975fa9a3be764d2, Python3.14.10, NumPy2.5.5, torch2.15.0+cpu. PDF tem quatro páginas, identificação e revisões corretas. Sem erro de instalação/geração no runtime público.
 
 A inicialização isolada da Visão geral em AppTest levou 0,658 s nesta máquina e não importou torch. Medida pontual, sem promessa de latência no Cloud. Última execução integrada: 15,07 s com cache local. Os testes de notebook/desktop e revisão de observações foram feitos localmente; o smoke público cobre estação, inferência e exportações.
+
+
+## Estação adaptativa e navegação — 2026-12-01
+
+A estação separa imagem completa, lacuna natural ainda não processada e resultado de reconstrução. TATU-22 AMP00, 64 linhas: um gráfico principal, 11.520 medições, nenhuma ausência, sem carregamento de modelo ou controle de limiar. ANTILOPE-37 AMP09: um gráfico com ausência destacada antes da ação explícita; após executar, comparação original/resultado e camadas bruta/divergência/em aberto. Localização das 360 ausências continua nas duas últimas linhas; sem MAE/RMSE para a lacuna natural.
+
+Navegador Docker em 1280×800: menu numerado com seção ativa destacada e nomes completos; seleção compacta de poço/arquivo/intervalo; controles secundários recolhidos; reconstrução natural em CPU com 261 mantidos e 99 em aberto. Central de revisão e Relatórios abriram a mesma inspeção ec09e22688c0b18f de ANTILOPE-37 AMP09. Validação experimental executada e alternada para quatro painéis original/incompleta/OpenCV/CNN; resultados desfavoráveis da CNN permaneceram visíveis.
+
+Testes frontend: 21 aprovados; backend: 30 aprovados. Ruff F, compileall e diff --check aprovados. Testes de fluxo usam dados sintéticos explicitamente restritos à suíte, verificam uma imagem sem lacunas, ausência de inferência precoce e transferência do snapshot mesmo após escolher outro relatório. AppTest integrado com dados reais passou em 18,22 s nesta máquina, incluindo 15 experimentos × três limiares, comparação entre métodos, sete módulos e cache de inferência. Não é SLA do Cloud.
+
+Metadados e PDF identificam se a reconstrução foi realizada. O PDF sem reconstrução tem uma única imagem; página renderizada e inspecionada para TATU-22, análise 0f3282db8873417f. Modelo, sinal, limiares e motor científico preservados; nenhuma nova intervenção humana ou serviço pago. Publicação desta revisão será conferida após CI e integração.

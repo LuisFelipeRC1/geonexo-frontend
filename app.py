@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-import html
 import json
 import numpy as np
 import streamlit as st
 from geonexo.data import WELLS
 from geonexo.inspection import audit_catalog
 from geonexo.lab_metrics import policy_metrics
-from geonexo_comparison import comparison_figure, paired_figure, image_figure
+from geonexo_comparison import comparison_figure, image_figure,method_comparison_figure
+from station_presentation import station_modes,station_figure
 from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz,store_snapshot
 from runtime import cached_well,cached_raw,cached_lab,active_model,model_config,cached_model
 from ui_common import theme,quality,contrast_controls,reset_control,PLOT_CONFIG,ROLES,MASKS,CATEGORIES,LIMITATIONS
@@ -21,11 +21,16 @@ st.session_state.setdefault('notes',{})
 st.session_state.setdefault('context',{'well_id':'tatu22','natural':False,'start':0,'count':64})
 
 
-def navigate(module,well_id=None,natural=False):
+def navigate(module,well_id=None,natural=False,analysis_id=None):
     st.session_state['module']=module
+    if analysis_id is not None:
+        st.session_state['selected_analysis']=analysis_id
+        st.session_state['inspection-selection-'+module]=analysis_id
     if well_id:
         st.session_state['context']={'well_id':well_id,'natural':natural,'start':0,'count':64}
-        st.session_state.pop('well-control',None);st.session_state.pop('source-control',None)
+        for key in ['well-control','source-control','interval-picker','technical-count','technical-start']:
+            st.session_state.pop(key,None)
+        st.session_state.pop('controls-source',None)
 
 
 def header(title,subtitle):
@@ -46,36 +51,57 @@ def get_model():
         return None
 
 
+def custom_interval():
+    st.session_state['interval-picker']='Personalizado'
+
+
+def jump_depth(depth,count):
+    st.session_state['technical-start']=min(int(np.searchsorted(depth,st.session_state['target-depth'])),len(depth)-count)
+    custom_interval()
+
+
 def context_controls():
     current=st.session_state['context']
-    with st.form('interval-controls'):
-        a,b,c,d=st.columns([2.2,2.2,1,1])
-        wid=a.selectbox('Poço',list(WELLS),index=list(WELLS).index(current['well_id']),format_func=lambda k:WELLS[k][0],key='well-control')
-        source=b.selectbox('Fonte do intervalo',['AMP00 · amostra inicial','ANTILOPE-37 AMP09 · lacuna natural'],index=int(current['natural']),key='source-control')
-        start=c.number_input('Primeira linha local',0,208,int(current['start']),step=8)
-        count=d.selectbox('Linhas',[32,64],index=int(current['count']==64))
-        submitted=st.form_submit_button('Abrir intervalo',type='primary')
-    if submitted:
-        natural=source.startswith('ANTILOPE')
-        st.session_state['context']={'well_id':'antilope37' if natural else wid,'natural':natural,'start':min(start,64-count) if natural else min(start,240-count),'count':count}
-    cfg=st.session_state['context']
+    a,b,c,d=st.columns([1.5,1.7,2.6,1])
+    wid=a.selectbox('Poço',list(WELLS),index=list(WELLS).index(current['well_id']),format_func=lambda k:WELLS[k][0],key='well-control')
+    files=['AMP00']+(['AMP09'] if wid=='antilope37' else [])
+    if st.session_state.get('source-control') not in [None,*files]:st.session_state.pop('source-control',None)
+    source=b.selectbox('Arquivo acústico',files,index=int(current['natural'] and wid=='antilope37'),
+        format_func=lambda k:'AMP09 · lacuna conhecida' if k=='AMP09' else 'AMP00 · amostra inicial',key='source-control')
+    natural=source=='AMP09'
+    signature=(wid,natural)
+    if st.session_state.get('controls-source')!=signature:
+        for key in ['interval-picker','technical-count','technical-start','target-depth']:
+            st.session_state.pop(key,None)
+        st.session_state['controls-source']=signature
     try:
-        with st.spinner('Carregando o recorte selecionado…'):
-            well=cached_well(cfg['well_id'],cfg['natural'])
+        well=cached_well(wid,natural)
     except Exception as exc:
-        st.error('Não foi possível abrir o recorte. Verifique a conexão com a fonte WAID e tente novamente.')
+        st.error('Não foi possível abrir os dados WAID. Verifique a conexão e tente novamente.')
         with st.expander('Detalhes técnicos'):st.code(str(exc))
         st.stop()
-    with st.expander('Navegação por profundidade'):
-        target=st.number_input('Posicionar intervalo em DEPTH',float(well.depth[0]),float(well.depth[-1]),float(well.depth[cfg['start']]),format='%.5f')
-        if st.button('Localizar profundidade'):
-            cfg['start']=min(int(np.searchsorted(well.depth,target)),len(well.depth)-cfg['count'])
-            st.rerun()
-    source_file='antilope37_AMP09.csv · últimas 64 linhas' if cfg['natural'] else cfg['well_id']+'_AMP00.csv · primeiras 240 linhas'
-    original=well.values[cfg['start']:cfg['start']+cfg['count']]
-    depth=well.depth[cfg['start']:cfg['start']+cfg['count']]
-    st.markdown(f'<div class="context"><b>{well.well_name}</b> &nbsp; / &nbsp; {html.escape(source_file)}<br>DEPTH {depth[0]:.5f}–{depth[-1]:.5f} · {original.shape[0]} × {original.shape[1]} amostras · Petrobras WAID</div>',unsafe_allow_html=True)
-    if cfg['natural']:st.caption('Lacuna terminal publicada na fonte; duas linhas ausentes, sem contexto abaixo. Índices locais referem-se ao recorte das últimas 64 linhas, não ao início de AMP09.')
+    same=wid==current['well_id'] and natural==current['natural']
+    with d:
+        st.markdown('<div style="height:28px"></div>',unsafe_allow_html=True)
+        with st.popover('Ajustar',use_container_width=True):
+            st.caption('Configurações avançadas do intervalo')
+            count=st.selectbox('Quantidade de linhas',[32,64],index=int(current['count']==64) if same else 1,key='technical-count')
+            custom=st.number_input('Primeira linha local',0,len(well.depth)-count,min(current['start'],len(well.depth)-count) if same else 0,
+                key='technical-start',on_change=custom_interval)
+            st.number_input('Posicionar intervalo em DEPTH',float(well.depth[0]),float(well.depth[-1]),float(well.depth[min(current['start'],len(well.depth)-1)]) if same else float(well.depth[0]),format='%.5f',key='target-depth')
+            st.button('Localizar profundidade',on_click=jump_depth,args=(well.depth,count))
+    starts={'Início':0,'Centro':(len(well.depth)-count)//2,'Final':len(well.depth)-count,'Personalizado':custom}
+    preferred=next((k for k,v in starts.items() if same and v==current['start']),'Início')
+    def interval_label(key):
+        first=starts[key];last=first+count-1
+        gaps=' · inclui lacuna' if natural and last>=62 else ''
+        return f'{key} · {well.depth[first]:.3f}–{well.depth[last]:.3f}{gaps}'
+    interval=c.selectbox('Intervalo analisado',list(starts),index=list(starts).index(preferred),format_func=interval_label,key='interval-picker')
+    cfg={'well_id':wid,'natural':natural,'start':starts[interval],'count':count}
+    st.session_state['context']=cfg
+    source_file='antilope37_AMP09.csv · últimas 64 linhas' if natural else wid+'_AMP00.csv · primeiras 240 linhas'
+    original=well.values[cfg['start']:cfg['start']+count];depth=well.depth[cfg['start']:cfg['start']+count]
+    st.markdown(f'<div class="context context-compact"><b>{well.well_name} / {source}</b><span>DEPTH {depth[0]:.5f}–{depth[-1]:.5f} · {len(depth)} × {original.shape[1]} · Petrobras WAID</span></div>',unsafe_allow_html=True)
     return cfg,well,original,depth,source_file
 
 
@@ -97,9 +123,12 @@ def snapshot_selector():
         return None
     keys=list(records)[::-1]
     preferred=st.session_state.get('selected_analysis',keys[0])
-    aid=st.selectbox('Inspeção da sessão',keys,index=keys.index(preferred) if preferred in keys else 0,
+    selector_key='inspection-selection-'+st.session_state['module']
+    if st.session_state.get(selector_key) not in [None,*keys]:st.session_state.pop(selector_key,None)
+    aid=st.selectbox('Inspeção da sessão',keys,index=keys.index(preferred) if preferred in keys else 0,key=selector_key,
         format_func=lambda k:f"{records[k]['well_name']} · {records[k]['source_file']} · {k[:8]}")
     st.caption('Até seis inspeções na memória da sessão. A sessão não é um histórico persistente; exporte os resultados e as observações.')
+    st.session_state['selected_analysis']=aid
     return records[aid]
 
 
@@ -161,62 +190,58 @@ def catalog_page():
 
 
 def station_page():
-    header('Estação de análise','Inspeção acústica, integridade e reconstrução assistida')
+    header('Estação de análise','Inspeção do intervalo e revisão especializada')
     cfg,well,original,depth,source_file=context_controls()
     missing=int(np.sum(~np.isfinite(original)))
     base=f"{cfg['well_id']}-{cfg['natural']}-{cfg['start']}-{cfg['count']}"
-    limits,colors=contrast_controls(original)
+    requested=bool(missing and st.session_state.get('run-'+base))
+    if missing and not requested:
+        a,b=st.columns([4,1.2])
+        a.caption(f'{missing} amostras sem medição no intervalo. As lacunas estão destacadas; execute a reconstrução para inspecionar estimativas.')
+        if b.button('Executar reconstrução',type='primary'):
+            st.session_state['run-'+base]=True
+            requested=True
     raw=reviewed=model_info=None
-    threshold=.08
-    if missing:
-        st.info(f'{missing} amostras ausentes na fonte. A reconstrução será executada somente quando solicitada.')
-        policy=st.radio('Política de revisão',['Mais revisão','Maior cobertura','Limiar manual'],horizontal=True)
-        threshold={'Mais revisão':.08,'Maior cobertura':.20}.get(policy,.08)
-        if policy=='Limiar manual':threshold=st.slider('Limiar do sinal experimental',0.,.30,.08,.005)
-        if st.button('Executar reconstrução',type='primary'):st.session_state['run-'+base]=True
-        if st.session_state.get('run-'+base):
-            bundle=get_model()
-            if bundle:
-                model,meta,sha,lock=bundle
-                try:
-                    with st.spinner('Reconstruindo o intervalo em CPU…'):
-                        raw=cached_raw(sha,cfg['well_id'],cfg['natural'],cfg['start'],cfg['count'],well,model,lock)
-                    from geonexo.service import review_lab_result
-                    reviewed=review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],'uncertainty_score':raw['uncertainty_score']},threshold)
-                    model_info=st.session_state['active_metadata'].copy()
-                except Exception as exc:st.error(f'Falha na reconstrução. Medições originais preservadas: {exc}')
-    else:st.caption('Intervalo completo · medições preservadas · nenhuma inferência necessária.')
+    state='complete' if not missing else ('reconstructed' if requested else 'missing')
+    tools=st.columns([2,1])
+    with tools[0].popover('Visualização e parâmetros'):
+        mode=st.selectbox('Camada de inspeção',station_modes(bool(missing),requested),key='station-layer-'+base+'-'+state)
+        limits,colors=contrast_controls(original)
+        threshold=.08
+        if requested:
+            policy=st.radio('Política de revisão',['Mais revisão','Maior cobertura','Limiar manual'],horizontal=True)
+            threshold={'Mais revisão':.08,'Maior cobertura':.20}.get(policy,.08)
+            if policy=='Limiar manual':threshold=st.slider('Limiar do sinal experimental',0.,.30,.08,.005)
+    if requested:
+        bundle=get_model()
+        if bundle:
+            model,meta,sha,lock=bundle
+            try:
+                with st.spinner('Reconstruindo o intervalo em CPU…'):
+                    raw=cached_raw(sha,cfg['well_id'],cfg['natural'],cfg['start'],cfg['count'],well,model,lock)
+                from geonexo.service import review_lab_result
+                reviewed=review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],'uncertainty_score':raw['uncertainty_score']},threshold)
+                model_info=st.session_state['active_metadata'].copy()
+            except Exception as exc:st.error(f'Falha na reconstrução. Medições originais preservadas: {exc}')
+        if raw is None:mode='Lacunas na fonte'
     snapshot=remember(create_snapshot(well,original,depth,cfg['start'],source_file,raw,reviewed,model_info,
         {'threshold':threshold if raw else None,'seed':7,'mc_samples':8 if raw else 0,'natural':cfg['natural']},limits,colors))
-    quality(snapshot['integrity'])
-    st.caption('Processamento: '+('reconstrução concluída / cache por revisão e intervalo' if raw else 'inspeção sem inferência')+' · Modelo: '+(model_info['version']+' / '+model_info['sha'][:12] if model_info else 'não executado'))
-    mode=st.selectbox('Camada de inspeção',['Comparação lado a lado','Original','Reconstrução assistida','Divergência das previsões','Regiões em aberto','Desvios acústicos','Comparação detalhada · 4 painéis'])
-    rev=reset_control('station-reset-'+base)
+    quality(snapshot['integrity'],compact=True)
+    if not missing:
+        st.caption('Intervalo completo · nenhuma reconstrução necessária · medições preservadas. Investigue regiões atípicas ou exporte a inspeção.')
+    elif raw:
+        stats=snapshot['integrity']
+        st.caption(f"Reconstrução concluída · {stats['accepted']} estimativas mantidas / {missing} ausentes · {stats['open']} em aberto. Revise as regiões sinalizadas; sem referência verdadeira, não há métricas de erro.")
+    with tools[1]:rev=reset_control('station-reset-'+base)
     revision=base+'-'+rev
-    out=snapshot['reconstruction']
-    if mode=='Comparação lado a lado':
-        fig=paired_figure(original,out,depth,limits,revision,snapshot['abstained_mask'],colors)
-        if not raw:
-            fig.layout.annotations[1].text='Entrada · reconstrução não executada' if missing else 'Medições preservadas · sem inferência'
-    elif mode=='Comparação detalhada · 4 painéis':
-        if not raw:st.info('Execute a reconstrução de uma lacuna para comparar entrada, previsão e saída.');return
-        lab={'reference':original,'masked':original,'model':snapshot['raw'],'artificial_mask':~np.isfinite(original)}
-        fig=comparison_figure(lab,reviewed,depth,limits,True,revision,True,colors)
-        st.caption('O painel Original contém a lacuna natural; não há referência verdadeira escondida.')
-    else:
-        values={'Original':original,'Reconstrução assistida':out,'Divergência das previsões':snapshot['signal'],
-                'Regiões em aberto':np.where(snapshot['abstained_mask'],1.,np.nan),'Desvios acústicos':snapshot['anomaly_score']}[mode]
-        if values is None:st.info('Execute a reconstrução para obter divergência das previsões.');return
-        acoustic=mode in ['Original','Reconstrução assistida']
-        unit='AMP · dB' if acoustic else ('Sinal experimental' if 'Divergência' in mode else 'Sinal relativo')
-        fig=image_figure(values,depth,mode,limits if acoustic else None,unit,revision,
-            abstained=snapshot['abstained_mask'] if mode=='Reconstrução assistida' else None)
-        if acoustic:fig.data[0].colorscale=colors
+    fig=station_figure(snapshot,mode,revision)
     st.plotly_chart(fig,use_container_width=True,key='station-'+revision+'-'+mode,config=PLOT_CONFIG)
-    st.caption('Escuro: sem valor · Âmbar: estimativa retirada · AMP em dB · DEPTH na unidade publicada · horizontal em índices. Cobertura não indica precisão.')
+    if missing:
+        st.caption('Violeta: ausência na fonte · Âmbar: estimativa retirada · Escuro: sem valor. Cobertura não é precisão.'
+            + (' Modelo '+model_info['version']+' / '+model_info['sha'][:12] if model_info else ' Reconstrução ainda não executada.'))
     a,b=st.columns(2)
-    a.button('Revisar regiões deste intervalo',on_click=navigate,args=('Central de revisão',),use_container_width=True)
-    b.button('Exportar análise',on_click=navigate,args=('Relatórios',),use_container_width=True)
+    a.button('Revisar regiões deste intervalo' if missing else 'Investigar regiões atípicas',on_click=navigate,args=('Central de revisão',),kwargs={'analysis_id':snapshot['analysis_id']},use_container_width=True)
+    b.button('Exportar análise',on_click=navigate,args=('Relatórios',),kwargs={'analysis_id':snapshot['analysis_id']},use_container_width=True)
 
 
 def review_page():
@@ -327,8 +352,10 @@ def validation_page():
     limits,colors=contrast_controls(reference)
     overlay=st.toggle('Destacar regiões em aberto',True)
     reveal=st.toggle('Revelar a referência verdadeira',True)
+    comparison=st.radio('Comparação científica',['CNN e política de revisão','OpenCV e CNN'],horizontal=True)
     revision=reset_control('validation-reset','Restaurar zoom dos quatro gráficos')+'-'+str(settings)
-    fig=comparison_figure(lab,result,depth,limits,overlay,revision,reveal,colors)
+    fig=(method_comparison_figure(lab,depth,limits,revision,colors) if comparison=='OpenCV e CNN'
+         else comparison_figure(lab,result,depth,limits,overlay,revision,reveal,colors))
     st.plotly_chart(fig,use_container_width=True,key='validation-'+revision,config=PLOT_CONFIG)
     st.caption('Original guardado somente para avaliação. A política usa a entrada mascarada, sem acesso aos valores ocultados. O indicador experimental não é probabilidade de erro.')
     display_metrics(lab,report,threshold,depth,str(settings))
@@ -370,10 +397,10 @@ def governance():
 
 
 with st.sidebar:
-    st.markdown('<div class="brand">GeoNexo<small>INSPEÇÃO & QUALIDADE</small></div>',unsafe_allow_html=True)
-    st.caption('Imagens acústicas de poços')
-    module=st.radio('Ambiente de trabalho',MODULES,key='module')
-    st.divider();st.caption('CPU integrada · fontes públicas\n\nModelo experimental · revisão humana')
+    st.markdown('<div class="sidebar-brand"><div class="brand-mark">G<span>·</span></div><div class="brand-word">GeoNexo<small>INSPEÇÃO & QUALIDADE</small></div></div>',unsafe_allow_html=True)
+    st.markdown('<div class="nav-section">Ambiente de trabalho</div>',unsafe_allow_html=True)
+    module=st.radio('Ambiente de trabalho',MODULES,key='module',label_visibility='collapsed')
+    st.markdown('<div class="sidebar-status"><span class="runtime-chip">CPU</span><div>Execução integrada<small>Fontes públicas · modelo experimental<br>Decisão sob revisão especializada</small></div></div>',unsafe_allow_html=True)
 try:
     {'Visão geral':overview,'Acervo de poços':catalog_page,'Estação de análise':station_page,
      'Central de revisão':review_page,'Relatórios':reports_page,'Validação de modelos':validation_page,

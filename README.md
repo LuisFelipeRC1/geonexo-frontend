@@ -8,7 +8,7 @@ Plataforma de inspeção e controle de qualidade de imagens acústicas de poços
 
 - **Visão geral:** escopo real da auditoria WAID, recortes disponíveis e inspeções da sessão.
 - **Acervo de poços:** pesquisa e filtro dos cinco poços; arquivos auditados separados dos recortes disponíveis.
-- **Estação de análise:** seleção de intervalo/DEPTH, integridade, camadas, comparação sincronizada em dois ou quatro painéis e reconstrução sob demanda.
+- **Estação de análise:** seleção compacta de poço, arquivo e intervalo. Imagem completa usa um único gráfico; lacunas são destacadas antes da reconstrução e comparadas após a execução. Camadas e parâmetros ficam recolhidos.
 - **Central de revisão:** categorias de ausência, estimativa em aberto e desvio local; localização, observação, decisão e situação por região.
 - **Relatórios:** relatório de inspeção assistida em PDF; fila e matrizes CSV; metadados JSON; matrizes/máscaras NPZ; imagens PNG.
 - **Validação de modelos:** máscaras artificiais, OpenCV/CNN, MAE/RMSE, mapas, percentis, histograma e curva de erro/cobertura.
@@ -17,6 +17,10 @@ Plataforma de inspeção e controle de qualidade de imagens acústicas de poços
 ## Fluxo operacional
 
 Localize um poço no acervo e abra seu intervalo. A estação preserva medições e informa ausência. Quando houver lacunas, execute a reconstrução em CPU e ajuste a política de revisão. Localize regiões na central de revisão, salve observações e exporte os resultados em Relatórios.
+
+**Sem lacunas:** nenhuma reconstrução é necessária; investigue regiões atípicas ou exporte a inspeção. **Com lacunas:** clique em Executar reconstrução e consulte previsão bruta, divergência e posições em aberto em Visualização e parâmetros. ANTILOPE-37 AMP09 é identificado como arquivo com lacuna conhecida; somente intervalos que incluem as duas últimas linhas recebem essa indicação. Primeira linha, quantidade de linhas e busca por DEPTH ficam em Ajustar.
+
+Revisar regiões e Exportar análise levam o snapshot exato para o módulo correspondente, preservando poço, intervalo, parâmetros e processamento realizado. O PDF de uma inspeção sem reconstrução contém apenas a imagem original. Experimentos com lacunas artificiais e comparação original/incompleta/OpenCV/CNN ficam em Validação de modelos.
 
 Notas e até seis snapshots ficam **somente na sessão Streamlit**. Reiniciar ou perder a sessão pode apagar esses registros. Exporte para preservá-los. Não há autenticação, histórico persistente, banco de dados ou permissões corporativas implementados. Decisões manuais não alteram matrizes nem convertem estimativas em medições.
 
