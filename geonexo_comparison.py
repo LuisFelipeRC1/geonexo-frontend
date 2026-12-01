@@ -16,7 +16,7 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
     matrices = [reference if reveal_original else np.full_like(reference, np.nan), lab["masked"], lab["model"], reviewed["reconstruction"]]
     fig = make_subplots(
         rows=2, cols=2, shared_xaxes="all", shared_yaxes="all",
-        horizontal_spacing=0.09, vertical_spacing=0.13,
+        horizontal_spacing=0.13, vertical_spacing=0.23,
         subplot_titles=("01 · Original verdadeiro" if reveal_original else "01 · Original guardado — revele acima", "02 · Entrada incompleta",
                         "03 · Previsão bruta da IA", "04 · Resultado após revisão"),
     )
@@ -54,12 +54,13 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
         yname = "yaxis" if i == 1 else f"yaxis{i}"
         fig.layout[xname].update(range=[-0.5, width-0.5], autorange=False,
                                  matches=None if i == 1 else "x", showticklabels=True,
-                                 title="Azimute · índice")
+                                 title="Azimute · índice", showgrid=False, zeroline=False)
         fig.layout[yname].update(range=y_range, autorange=False,
                                  matches=None if i == 1 else "y", showticklabels=True,
-                                 title="Profundidade")
+                                 title="Profundidade", showgrid=False, zeroline=False)
+    fig.update_annotations(yshift=22, font=dict(size=13), yanchor="bottom")
     fig.update_layout(
-        height=780, margin=dict(l=15, r=25, t=50, b=35),
+        height=820, margin=dict(l=65, r=80, t=90, b=65),
         paper_bgcolor="white", plot_bgcolor="#253b37",
         coloraxis=dict(colorscale="Viridis", cmin=limits[0], cmax=limits[1],
                        colorbar=dict(title="AMP · dB", len=0.85, thickness=14)),
@@ -74,7 +75,7 @@ def retained_metrics(lab, reviewed):
     return backend_metrics(lab, reviewed)
 
 
-def image_figure(values, depth, title, limits=None, unit="AMP · dB", revision="initial", focus=None, abstained=None):
+def image_figure(values, depth, title, limits=None, unit="AMP · dB", revision="initial", focus=None, abstained=None, alerts=None):
     values, depth = np.asarray(values, float), np.asarray(depth, float)
     fig = go.Figure(go.Heatmap(z=values, x=np.arange(values.shape[1]), y=depth,
         colorscale="Viridis" if unit == "AMP · dB" else "Magma", zmin=limits[0] if limits else None,
@@ -92,9 +93,16 @@ def image_figure(values, depth, title, limits=None, unit="AMP · dB", revision="
         fig.add_trace(go.Heatmap(z=np.where(np.asarray(abstained, bool), 1., np.nan), y=depth,
             colorscale=[[0,"#e5ad50"],[1,"#e5ad50"]], showscale=False, hoverongaps=False,
             hovertemplate="Em aberto · revisão necessária<extra></extra>"))
-    fig.update_layout(title=dict(text=title, font=dict(size=15)), height=410,
-        margin=dict(l=10,r=10,t=50,b=45), paper_bgcolor="white", plot_bgcolor="#253b37",
-        xaxis=dict(title="Parede do poço · índice de amostra", range=xr, autorange=False),
-        yaxis=dict(title="Profundidade · unidade da fonte", range=yr, autorange=False),
+    if alerts:
+        fig.add_trace(go.Scatter(x=[a['azimuth_from'] for a in alerts],
+            y=[(a['depth_from']+a['depth_to'])/2 for a in alerts],
+            text=[str(i) for i in range(1,len(alerts)+1)], mode='markers+text',
+            marker=dict(size=23,color='#8a1b60',line=dict(color='white',width=1.5)),
+            textfont=dict(color='white',size=12), showlegend=False, cliponaxis=False,
+            hovertemplate='Alerta %{text}<br>Profundidade %{y:.3f}<br>Amostra %{x}<extra></extra>'))
+    fig.update_layout(title=dict(text=title, font=dict(size=14), y=.97, yanchor='top'), height=430,
+        margin=dict(l=65,r=60,t=80,b=60), paper_bgcolor="white", plot_bgcolor="#253b37",
+        xaxis=dict(title="Parede do poço · índice de amostra", range=xr, autorange=False,showgrid=False,zeroline=False),
+        yaxis=dict(title="Profundidade · unidade da fonte", range=yr, autorange=False,showgrid=False,zeroline=False),
         dragmode="zoom", uirevision=revision, template="plotly_white", font=dict(color="#23453c"))
     return fig

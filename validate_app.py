@@ -52,14 +52,16 @@ assert '1,979' in app.metric[2].value, app.metric[2].value
 for toggle in app.toggle:
     if toggle.label == 'Revelar o original guardado':
         toggle.set_value(True).run()
-app.checkbox[0].set_value(True).run()
-app.checkbox[1].set_value(True).run()
+next(c for c in app.checkbox if c.label=='Carregar gráficos técnicos').set_value(True).run()
+next(c for c in app.checkbox if c.label=='Abrir mapas de erro e divergência').set_value(True).run()
 assert not app.exception, app.exception
 assert len(calls)==1, calls
 next(r for r in app.radio if r.label=='Política de revisão').set_value('Ajustar manualmente').run()
 next(s for s in app.slider if s.label=='Limiar do sinal para revisão').set_value(0.).run()
 assert not app.exception, app.exception
 assert app.metric[1].value=='0'
+assert 'Não aplicável' in str(app.table[0].value)
+assert 'Nenhuma estimativa' in str(app.info) or any('nenhuma estimativa' in i.value.lower() for i in app.info)
 for mode in ['Explorar imagem','IA e incerteza','Alertas','GeoNexo Lab']:
     app.radio(key='workspace').set_value(mode).run()
     assert not app.exception, (mode,app.exception)
@@ -93,6 +95,8 @@ for mode in ['IA e incerteza','Alertas']:
     fresh.run()
     assert not fresh.exception and not fresh.error, (mode,fresh.exception,fresh.error)
     if mode=='Alertas':
+        assert len([b for b in fresh.button if b.label=='Restaurar imagens relacionadas'])==1
+        assert not any(b.label=='Restaurar imagem completa' for b in fresh.button)
         next(s for s in fresh.selectbox if s.label=='Localizar alerta').set_value(1).run()
         next(b for b in fresh.button if b.label=='Localizar na imagem').click().run()
         assert not fresh.exception, fresh.exception

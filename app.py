@@ -82,12 +82,12 @@ def reset_control(key, label='Restaurar imagem completa'):
     return str(st.session_state.get(key, 0))
 
 
-def chart(values, depth, title, limits=None, unit='AMP · dB', identity='', focus=None, abstained=None):
+def chart(values, depth, title, limits=None, unit='AMP · dB', identity='', focus=None, abstained=None, shared_reset=None, alerts=None):
     key = f'{identity}-{title}'
-    revision = reset_control(key)
-    if st.session_state.get(key, 0):
+    revision = reset_control(key) if shared_reset is None else shared_reset
+    if (st.session_state.get(key, 0) if shared_reset is None else int(shared_reset)):
         focus = None
-    fig = image_figure(values, depth, title, limits, unit, revision, focus, abstained)
+    fig = image_figure(values, depth, title, limits, unit, revision, focus, abstained, alerts)
     st.plotly_chart(fig, use_container_width=True, key=f'{key}-{revision}', config=PLOT_CONFIG)
 
 
@@ -107,13 +107,13 @@ def display_alerts(reference, depth, limits, identity):
         key=f'alert-{identity}')
     focus = alerts[selection-1] if selection else None
     if selection and st.button('Localizar na imagem', key=f'locate-{identity}'):
-        for title in ['Imagem original · contorno do alerta', 'Desvio local · intensidade relativa']:
-            st.session_state[f'{identity}-{selection}-{title}'] = 0
+        st.session_state[f'alerts-reset-{identity}-{selection}'] = 0
+    shared = reset_control(f'alerts-reset-{identity}-{selection}', 'Restaurar imagens relacionadas')
     a,b = st.columns(2)
     with a:
-        chart(reference, depth, 'Imagem original · contorno do alerta', limits, identity=f'{identity}-{selection}', focus=focus)
+        chart(reference, depth, 'Imagem original · contorno do alerta', limits, identity=f'{identity}-{selection}', focus=focus, shared_reset=shared, alerts=alerts)
     with b:
-        chart(scores, depth, 'Desvio local · intensidade relativa', unit='Desvio / σ local', identity=f'{identity}-{selection}', focus=focus)
+        chart(scores, depth, 'Desvio local · intensidade relativa', unit='Desvio / σ local', identity=f'{identity}-{selection}', focus=focus, shared_reset=shared, alerts=alerts)
     if alerts:
         st.dataframe([{'Alerta': f'A{i:02d}', 'Profundidade inicial': a['depth_from'], 'Profundidade final': a['depth_to'],
             'Amostra inicial': a['azimuth_from'], 'Amostra final': a['azimuth_to'], 'Sinal local': round(a['score'],3),
@@ -121,7 +121,7 @@ def display_alerts(reference, depth, limits, identity):
     else:
         st.info('Nenhum candidato ultrapassou o critério de desvio local neste recorte.')
     st.caption('Método: diferença absoluta em relação à média de uma janela 11 × 11, dividida pelo desvio padrão local. '
-               'O detector atual usa bordas periódicas nos dois eixos; candidatos nas bordas precisam de cautela. '
+               'A vizinhança é circular no azimute; na profundidade, os valores de borda são replicados sem ligar o início ao final. '
                'Agrupa linhas contíguas e indica o pico azimutal, não a extensão de uma estrutura geológica. '
                'Limiar de seleção: maior entre 2 e média + 1,5 desvios dos máximos por linha. Não é diagnóstico.')
 
@@ -141,35 +141,38 @@ def display_metrics(lab, report, threshold):
     if not report['after_count']:
         st.info('Não aplicável — nenhuma estimativa mantida para comparação. Ausência de erro calculável não significa erro zero.')
     st.caption('OpenCV e CNN usam exatamente os mesmos pixels em cada etapa. A política é aplicada à CNN; o OpenCV é avaliado nesse mesmo subconjunto para comparação justa. Menor cobertura não garante menor erro.')
-    if st.checkbox('Investigar distribuição do sinal e curva de cobertura'):
-        distribution = signal_distribution(lab)
-        st.dataframe([{'Percentil':k, 'Sinal':v} for k,v in distribution['quantiles'].items()], hide_index=True, use_container_width=True)
-        edges = np.asarray(distribution['edges'])
-        if edges.size:
-            fig = go.Figure(go.Bar(x=(edges[:-1]+edges[1:])/2, y=distribution['histogram'], marker_color='#26765d'))
-            fig.add_vline(x=threshold, line_color='#b44823', annotation_text='Limiar atual')
-            fig.update_layout(height=270, xaxis_title='Sinal para revisão', yaxis_title='Pixels ocultados', margin=dict(t=30,b=40))
+    with st.expander('Análise técnica · percentis, histograma e erro versus cobertura', expanded=False):
+        show_technical = st.checkbox('Carregar gráficos técnicos')
+        if show_technical:
+            distribution = signal_distribution(lab)
+            st.dataframe([{'Percentil':k, 'Sinal':v} for k,v in distribution['quantiles'].items()], hide_index=True, use_container_width=True)
+            edges = np.asarray(distribution['edges'])
+            if edges.size:
+                fig = go.Figure(go.Bar(x=(edges[:-1]+edges[1:])/2, y=distribution['histogram'], marker_color='#26765d'))
+                fig.add_vline(x=threshold, line_color='#b44823', annotation_text='Limiar atual')
+                fig.update_layout(height=270, xaxis_title='Sinal para revisão', yaxis_title='Pixels ocultados', margin=dict(t=30,b=40))
+                st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
+            st.caption(f"{report['rejected']} pixels retirados no limiar {threshold:.3f}; {distribution['invalid']} sinais não finitos. Sinal = divergência entre oito previsões, normalizada pelo intervalo P99–P1 da entrada medida. Não é probabilidade de erro.")
+            curve = risk_coverage(lab, threshold)
+            fig = go.Figure()
+            for metric in ['mae','rmse']:
+                fig.add_trace(go.Scatter(x=[p['coverage'] for p in curve],
+                    y=[p['after']['model'][metric] if p['after']['model'] else None for p in curve],
+                    customdata=[[p['threshold'],p['abstention']] for p in curve], mode='lines+markers', name=metric.upper(),
+                    hovertemplate='Mantido %{x:.1f}%<br>Erro %{y:.4f} dB<br>Limiar %{customdata[0]:.4f}<br>Retirado %{customdata[1]:.1f}%<extra>%{fullData.name}</extra>'))
+            fig.add_vline(x=report['coverage'], line_dash='dot', annotation_text='Política atual')
+            fig.update_layout(height=330, xaxis_title='Cobertura da lacuna (%)', yaxis_title='Erro nos pixels mantidos (dB)', margin=dict(t=30,b=40))
             st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
-        st.caption(f"{report['rejected']} pixels retirados no limiar {threshold:.3f}; {distribution['invalid']} sinais não finitos. Sinal = divergência entre oito previsões, normalizada pelo intervalo P99–P1 da entrada medida. Não é probabilidade de erro.")
-        curve = risk_coverage(lab, threshold)
-        fig = go.Figure()
-        for metric in ['mae','rmse']:
-            fig.add_trace(go.Scatter(x=[p['coverage'] for p in curve],
-                y=[p['after']['model'][metric] if p['after']['model'] else None for p in curve],
-                customdata=[[p['threshold'],p['abstention']] for p in curve], mode='lines+markers', name=metric.upper(),
-                hovertemplate='Mantido %{x:.1f}%<br>Erro %{y:.4f} dB<br>Limiar %{customdata[0]:.4f}<br>Retirado %{customdata[1]:.1f}%<extra>%{fullData.name}</extra>'))
-        fig.add_vline(x=report['coverage'], line_dash='dot', annotation_text='Política atual')
-        fig.update_layout(height=330, xaxis_title='Cobertura da lacuna (%)', yaxis_title='Erro nos pixels mantidos (dB)', margin=dict(t=30,b=40))
-        st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
-        st.caption('Cada ponto reaplica um limiar às mesmas previsões em cache. Não há nova inferência. A curva descreve este experimento; não escolhe uma política ótima nem demonstra calibração.')
+            st.caption('Cada ponto reaplica um limiar às mesmas previsões em cache. Não há nova inferência. A curva descreve este experimento; não escolhe uma política ótima nem demonstra calibração.')
     if st.checkbox('Abrir mapas de erro e divergência'):
         errors = error_maps(lab)
         maximum = max(float(np.nanmax(values)) for values in errors.values())
+        shared = reset_control(f'errors-reset-{identity}', 'Restaurar mapas de erro')
         a,b = st.columns(2)
         with a:
-            chart(errors['baseline'], depth, 'Erro absoluto · OpenCV', (0,maximum), 'Erro · dB', identity)
+            chart(errors['baseline'], depth, 'Erro absoluto · OpenCV', (0,maximum), 'Erro · dB', identity, shared_reset=shared)
         with b:
-            chart(errors['model'], depth, 'Erro absoluto · CNN', (0,maximum), 'Erro · dB', identity)
+            chart(errors['model'], depth, 'Erro absoluto · CNN', (0,maximum), 'Erro · dB', identity, shared_reset=shared)
         signal = np.where(np.asarray(lab['artificial_mask'],bool), np.asarray(lab['uncertainty_score'],float), np.nan)
         chart(signal, depth, 'Divergência entre previsões', unit='Sinal relativo', identity=identity)
         st.caption('Os dois mapas de erro compartilham sua escala, separada da escala acústica. A divergência tem escala própria e não mede erro observado.')
@@ -313,8 +316,9 @@ else:
         cols=st.columns(2)
         cols[0].metric('Estimativas mantidas',int(np.sum(reviewed['estimated_mask'])))
         cols[1].metric('Em aberto para revisão',int(np.sum(reviewed['abstained_mask'])))
-        chart(reference,depth,'Entrada real · lacuna no final',limits,identity=identity)
-        chart(reviewed['reconstruction'],depth,'Reconstrução · lacunas naturais',limits,identity=identity,abstained=reviewed['abstained_mask'])
+        shared = reset_control(f'natural-reset-{identity}', 'Restaurar imagens relacionadas')
+        chart(reference,depth,'Entrada real · lacuna no final',limits,identity=identity,shared_reset=shared)
+        chart(reviewed['reconstruction'],depth,'Reconstrução · lacunas naturais',limits,identity=identity,abstained=reviewed['abstained_mask'],shared_reset=shared)
         st.caption('Sem original conhecido na lacuna natural, não há MAE ou RMSE verificável. O sinal continua experimental e não calibrado. Trocar o limiar reutiliza as previsões. Fonte: Petrobras WAID / ANTILOPE-37 AMP09, revisão fixada no motor.')
 
 st.divider()

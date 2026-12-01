@@ -79,3 +79,24 @@ def test_alert_focus_has_context_and_does_not_change_values():
     assert fig.layout.xaxis.range == (67.5,92.5)
     assert fig.layout.yaxis.range == (26.5,14.5)
     assert len(fig.layout.shapes) == 1
+
+
+def test_titles_have_clearance_and_grids_do_not_cross_missing_cells():
+    lab, reviewed = sample()
+    fig = comparison_figure(lab,reviewed,[10,11,12],(0,11))
+    assert fig.layout.margin.t >= 80
+    assert all(a.yshift >= 20 for a in fig.layout.annotations)
+    for n in range(1,5):
+        for axis in ['xaxis','yaxis']:
+            a=fig.layout[axis+(str(n) if n>1 else '')]
+            assert a.showgrid is False and a.zeroline is False
+
+
+def test_alert_numbers_match_queue_order():
+    alerts=[{'azimuth_from':2,'azimuth_to':2,'depth_from':11,'depth_to':11},
+            {'azimuth_from':1,'azimuth_to':1,'depth_from':12,'depth_to':12}]
+    fig=image_figure(np.ones((3,4)),[10,11,12],'Alertas',alerts=alerts)
+    markers=fig.data[-1]
+    assert list(markers.text)==['1','2']
+    assert list(markers.x)==[2,1] and list(markers.y)==[11,12]
+    assert fig.layout.xaxis.showgrid is False
