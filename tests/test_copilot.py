@@ -1,5 +1,6 @@
 import json
 from types import SimpleNamespace
+import streamlit as st
 
 from copilot import answer,public_evidence
 from test_exports import sample
@@ -43,6 +44,21 @@ def test_missing_key_and_network_error_keep_local_summary():
     assert answer(snap,'Resumo',api_key='',client_factory=lambda **kwargs: None)['origin']=='Síntese local'
     def failed(**kwargs):raise TimeoutError()
     assert answer(snap,'Resumo',api_key='test',client_factory=failed)['origin']=='Síntese local'
+
+
+def test_gemini_key_and_model_from_streamlit_secrets(monkeypatch):
+    monkeypatch.delenv('GEMINI_API_KEY',raising=False)
+    monkeypatch.delenv('GEMINI_MODEL',raising=False)
+    monkeypatch.setattr(st,'secrets',{'GEMINI_API_KEY':'secret-test','GEMINI_MODEL':'gemini-3.1-flash-lite'})
+    capture={}
+    def factory(**kwargs):
+        assert kwargs['api_key']=='secret-test'
+        return fake_client({
+        'answer':'Revise a região indicada e confirme com o especialista.',
+        'evidence_ids':['metric:missing'],'focus_region':None,'limitations':[]},capture)(**kwargs)
+    result=answer(sample(),'O que revisar primeiro?',client_factory=factory)
+    assert result['origin']=='Gemini'
+    assert capture['model']=='gemini-3.1-flash-lite'
 
 
 def test_local_explanation_uses_selected_alert_message():
