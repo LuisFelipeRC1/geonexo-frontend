@@ -6,8 +6,10 @@ Implementados P0: design consistente, sete módulos funcionais, central de opera
 
 Persistência limitada à sessão, até seis inspeções; exportações sob demanda. Sem histórico inventado, clientes, ganhos econômicos ou percentuais de confiança. V1, treinamento e resultados científicos preservados. Serviços gratuitos; nenhuma API hospedada separadamente.
 
-Validação local: 30 testes backend e 15 frontend passaram, Ruff e compileall passaram; AppTest real percorreu sete módulos e 15 experimentos × três limiares. Mudança de contraste/política reutilizou uma única inferência natural. PDF renderizado em três páginas e conferido; download pelo navegador produziu quatro páginas para o caso com 99 abstidos, com observação e ID verificados.
+Validação local: 30 testes backend e 16 frontend passaram, Ruff e compileall passaram; AppTest real percorreu sete módulos e 15 experimentos × três limiares. Mudança de contraste/política reutilizou uma única inferência natural. PDF renderizado em três páginas e conferido; download pelo navegador produziu quatro páginas para o caso com 99 abstidos, com observação e ID verificados.
 
 Navegador Docker: overview, reconstrução natural (261 mantidos/99 em aberto), comparação com arraste sincronizado, reset, revisão, nota salva e PDF baixado. Layout conferido em 1440×1000 e 1280×800.
 
 PR frontend e publicação pública: pendentes de conclusão nesta execução. Nenhuma issue encerrada.
+
+Proteção de notas: ao atingir seis snapshots, apenas inspeções sem observações salvas podem ser substituídas automaticamente. Quando todas têm notas, a nova captura é bloqueada com orientação para exportar/remover em Relatórios. Teste específico preserva as anotações. IDs e relatórios incluem revisão do motor e versões de Python/NumPy/PyTorch para rastreabilidade.

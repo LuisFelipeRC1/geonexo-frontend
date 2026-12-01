@@ -62,3 +62,5 @@ A base de 38 testes foi preservada. A evolução inclui testes de integridade, e
 ## Limitações e licença
 
 P2 ainda não implementado: dados próprios, lotes, histórico persistente, autenticação real, integração empresarial e implantação privada. Não enviar dados industriais privados ao app público. A licença do código GeoNexo ainda precisa ser definida pela equipe antes de distribuição comercial. Licenças dos dados, modelos e bibliotecas são independentes. [Pendências humanas](PENDENCIAS_USUARIO.md).
+
+Inspeções anotadas não são descartadas automaticamente pelo limite de seis snapshots. Exporte e use Gerenciar memória da sessão em Relatórios quando necessário. A proteção não substitui persistência: encerrar a sessão ainda pode perder dados.

@@ -62,7 +62,7 @@ Publicação final confirmada em 2026-12-01 em https://geonexo.streamlit.app/: t
 
 ## Evolução operacional — 2026-12-01
 
-Base preservada: 27 testes backend + 11 frontend passaram antes das mudanças. Nova suíte: 30 backend + 15 frontend, Ruff F e compileall aprovados. Wheel do motor construído e recurso da auditoria incluído. Contrato HTTP e algoritmos científicos sem alteração.
+Base preservada: 27 testes backend + 11 frontend passaram antes das mudanças. Nova suíte: 30 backend + 16 frontend, Ruff F e compileall aprovados. Wheel do motor construído e recurso da auditoria incluído. Contrato HTTP e algoritmos científicos sem alteração.
 
 `validate_app.py`: 15 experimentos reais (cinco poços × três máscaras) em três limiares, todos os módulos, pesquisa no acervo, imagem completa sem inferência, lacuna natural, observações/decisão, geração PDF, exportações e limiar zero sem erro aplicável. Mudança de política e contraste não repetiu a inferência (uma chamada). Execução final pontual: 16,64 s em Windows/Python 3.12 com caches locais; não é SLA do Cloud.
 
@@ -71,3 +71,5 @@ Testes de exportação reabrem CSV/NPZ/JSON e conferem identidade, forma, másca
 Verificação visual real no Docker (1440×1000 e 1280×800): overview, navegação, seleção ANTILOPE-37 AMP09, reconstrução CPU com 261 mantidos/99 em aberto, zoom por arraste nos dois painéis, reset, fila com ausência/abstenção/desvio, observação salva e PDF preparado/baixado. O PDF baixado pelo navegador (`b895e13d555a9a3c`) tem quatro páginas e contém a observação e ID corretos; suas páginas foram renderizadas e inspecionadas. O exemplo AppTest com cobertura100% tem três páginas, também renderizadas e conferidas.
 
 Não se declara melhoria científica ou maturidade empresarial completa: os benefícios operacionais ainda exigem avaliação com especialistas. Limitações v1, escopo pequeno dos recortes e resultados desfavoráveis continuam documentados. Smoke público da nova revisão será registrado após integração.
+
+Proteção de notas: ao atingir seis snapshots, apenas inspeções sem observações salvas podem ser substituídas automaticamente. Quando todas têm notas, a nova captura é bloqueada com orientação para exportar/remover em Relatórios. Teste específico preserva as anotações. IDs e relatórios incluem revisão do motor e versões de Python/NumPy/PyTorch para rastreabilidade.
