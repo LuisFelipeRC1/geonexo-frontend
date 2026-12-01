@@ -70,6 +70,16 @@ next(s for s in app.selectbox if s.label == 'Formato da lacuna').set_value('stri
 next(b for b in app.button if b.label=='Executar experimento').click().run()
 assert not app.exception, app.exception
 print('UI form BOTOROSA-47 / faixas OK',flush=True)
+# Genuine terminal gap, separate from synthetic experiments and without reference errors.
+app.radio(key='workspace').set_value('IA e incerteza').run()
+next(t for t in app.toggle if t.label=='Ver lacuna natural · ANTILOPE-37').set_value(True).run(timeout=120)
+assert not app.exception and not app.error, (app.exception,app.error)
+assert sum(int(m.value.replace(',','')) for m in app.metric)==360
+next(s for s in app.slider if s.label=='Limiar do sinal para revisão').set_value(0.).run()
+assert app.metric[0].value=='0' and app.metric[1].value=='360'
+next(s for s in app.slider if s.label=='Limiar do sinal para revisão').set_value(.3).run()
+assert not app.exception, app.exception
+print('Real terminal gap / threshold reuse OK',flush=True)
 # A fresh no-gap / alerts session must not request any weights.
 import streamlit as st
 import geonexo.model_hub as hub

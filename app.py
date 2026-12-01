@@ -43,6 +43,12 @@ def cached_well(well_id):
     return load_demo_catalog(os.getenv('GEONEXO_DATA_CACHE', str(APP_CACHE / 'waid')), well_id)[well_id]
 
 
+@st.cache_resource(show_spinner=False)
+def cached_natural_well():
+    from geonexo.data import load_natural_gap_example
+    return load_natural_gap_example(os.getenv('GEONEXO_DATA_CACHE', str(APP_CACHE / 'waid')))
+
+
 @st.cache_resource(ttl=1800, show_spinner=False)
 def cached_model(repo_id, revision, token):
     import torch
@@ -67,7 +73,7 @@ def cached_analysis(sha, well_id, start, count, _well, _model, _lock):
     from geonexo.service import analyze_interval
     with _lock:
         return analyze_interval(_well, _model, _well.depth[start:start+count],
-                                _well.values[start:start+count], start, .08)
+                                _well.values[start:start+count], start, 1e9)
 
 
 def reset_control(key, label='Restaurar imagem completa'):
@@ -186,8 +192,12 @@ with st.expander('Primeira visita? Entenda a imagem em 30 segundos', expanded=Tr
 
 demo = mode == 'Demonstração guiada'
 lab_mode = demo or mode == 'GeoNexo Lab'
+natural_example = mode == 'IA e incerteza' and st.sidebar.toggle('Ver lacuna natural · ANTILOPE-37', value=False)
 if demo:
     well_id, start, count, kind, fraction, seed = 'tatu22',0,64,'blocks',.18,7
+elif natural_example:
+    well_id, start, count, kind, fraction, seed = 'antilope37',0,64,'natural',0.,7
+    st.sidebar.caption('AMP09 · últimas 64 linhas. Duas linhas ausentes no final do perfil; sem contexto abaixo e sem referência verdadeira na lacuna.')
 else:
     with st.sidebar.form('intervalo'):
         well_id = st.selectbox('Poço', list(WELLS), format_func=lambda k: f'{WELLS[k][0]} · {ROLES[k]}')
@@ -202,7 +212,7 @@ else:
     start = {'Início':0, 'Centro':88, 'Final':240-count, 'Personalizada':custom_start}[region]
 try:
     with st.spinner('Abrindo a amostra WAID selecionada…'):
-        well = cached_well(well_id)
+        well = cached_natural_well() if natural_example else cached_well(well_id)
 except Exception as exc:
     st.error(f'Não foi possível abrir os dados WAID: {exc}')
     st.stop()
@@ -293,9 +303,19 @@ else:
             st.write('1. Comece em Maior cobertura: toda a lacuna é preenchida. 2. Troque para Mais revisão: parte fica em aberto. 3. Revele o original guardado. 4. Compare os erros e a cobertura. Explique: o valor está em separar medição, estimativa e revisão; não em prometer superioridade da IA.')
             st.caption(f'Caso: {well_id}, linha {start}, {count} linhas, {kind}, fração {fraction}, semente {seed}. Modelo {sha}.')
     else:
-        raw = cached_analysis(sha,well_id,start,count,well,model,model_lock)
-        chart(raw['reconstruction'],depth,'Reconstrução · lacunas naturais',limits,identity=identity,abstained=raw['abstained_mask'])
-        st.caption('Política de revisão 0,08. Sem original conhecido na lacuna natural, não há MAE ou RMSE verificável.')
+        from geonexo.service import review_lab_result
+        st.subheader('Lacuna natural · final do perfil de ANTILOPE-37')
+        st.write('O WAID publica 360 amostras ausentes nas duas últimas linhas de AMP09 (sentinela −9999). Não foram escondidas pelo GeoNexo. A falta de contexto abaixo do intervalo limita a reconstrução.')
+        threshold = st.slider('Limiar do sinal para revisão',0.,.30,.08,.005)
+        raw = cached_analysis(sha,f'{well_id}-{kind}',start,count,well,model,model_lock)
+        reviewed = review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],
+                                      'uncertainty_score':raw['uncertainty_score']},threshold)
+        cols=st.columns(2)
+        cols[0].metric('Estimativas mantidas',int(np.sum(reviewed['estimated_mask'])))
+        cols[1].metric('Em aberto para revisão',int(np.sum(reviewed['abstained_mask'])))
+        chart(reference,depth,'Entrada real · lacuna no final',limits,identity=identity)
+        chart(reviewed['reconstruction'],depth,'Reconstrução · lacunas naturais',limits,identity=identity,abstained=reviewed['abstained_mask'])
+        st.caption('Sem original conhecido na lacuna natural, não há MAE ou RMSE verificável. O sinal continua experimental e não calibrado. Trocar o limiar reutiliza as previsões. Fonte: Petrobras WAID / ANTILOPE-37 AMP09, revisão fixada no motor.')
 
 st.divider()
 with st.expander('Evidências, limites e fontes'):
