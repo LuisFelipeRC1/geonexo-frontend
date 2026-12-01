@@ -3,7 +3,7 @@
 ## Automação
 
 - Base do PR #13: 6 testes aprovados antes das alterações. Versão ampliada: **9 testes aprovados**, Ruff (`--select F`) e compileall aprovados.
-- Backend compatível: **22 testes aprovados**, Ruff e compileall aprovados; commit `08689987b1a4c964c378cf52c02f65ab88a81053`. Nenhum schema HTTP mudou.
+- Backend compatível: **23 testes aprovados**, Ruff e compileall aprovados; commit `972a05d33da98ad6a9e0631dd3f17a172573472e`. Nenhum schema HTTP mudou.
 - `python validate_app.py`: 5 poços × 3 máscaras × 3 limiares; modelos reais, valores medidos preservados, resultados em [VALIDATION_RESULTS.json](VALIDATION_RESULTS.json).
 - AppTest: política inicial, revisão, original revelado, métricas e mapas, cobertura zero, todos os modos, troca para BOTOROSA-47/Faixas e seleção/localização de alerta. Sessões novas em IA sem lacunas e Alertas passaram mesmo com download do modelo proibido por um stub que lança exceção.
 - Uma única inferência no Lab durante troca de política/original/mapas. Interação de política em cache: **0.404 s** nesta máquina Windows/Python 3.12; medida pontual, não SLA. Suite integrada: 16.39 s.
@@ -32,10 +32,16 @@ AMP em dB confirmado no README WAID; unidade DEPTH e ângulos em graus não conf
 
 ## Publicação
 
-Validação pública da revisão: a executar após merge do PR #13. Não confundir a aprovação local com publicação concluída.
+Após o merge, a nova interface foi observada em https://geonexo.streamlit.app/ sem login: bundle v1 em CPU, Maior cobertura inicial com 2.105 mantidos; Mais revisão com 126 mantidos/1.979 em aberto, original revelado e quatro painéis. Modo IA sem lacunas exibiu preservação dos valores e botão de reset.
 
 ## Exemplo natural auditado — 2026-12-01
 
 Em **IA e incerteza**, ative **Ver lacuna natural · ANTILOPE-37**. A auditoria integral dos 62 arquivos AMP (560.460 linhas) encontrou somente 360 células ausentes: as duas últimas linhas de AMP09. O motor carrega as últimas 64 linhas em cache, sem inventar máscara. Trata-se de lacuna terminal, sem contexto abaixo e sem referência verdadeira: MAE/RMSE não são exibidos. A documentação e o relatório por arquivo estão no backend em `docs/WAID_MISSING_AUDIT.json`.
 
 O backend compatível é `972a05d33da98ad6a9e0631dd3f17a172573472e`, com 23 testes aprovados. AppTest real validou o carregamento e mudança de limiar, inclusive 360 retirados em limiar zero. Suite integrada final: 43,24 s, interação de política em cache 0,371 s nesta máquina; sem novo treinamento.
+
+## Integração confirmada
+
+CI do frontend (run 46694889173) e do backend passaram. PR #13 integrado em `aa2ecd9ba73b13589c70156b319baeb3ea7cbd04`. Recorte natural também observado no navegador local: 261 estimativas mantidas e 99 em aberto no limiar 0,08; nenhuma métrica de erro sem referência.
+
+Validação pública concluída em 2026-12-01: o recorte natural ANTILOPE-37 foi baixado no Cloud e inferido em CPU, exibindo 261 estimativas mantidas e 99 em aberto no limiar 0,08. Sem erro de carregamento ou serviço externo de inferência. A demonstração e o modo completo também foram verificados. Zoom e reset por arraste foram validados localmente; a publicação compartilha o mesmo código integrado.
