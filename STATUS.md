@@ -18,3 +18,6 @@ Smoke público concluído: inspeção 31948ae13577602d, Python 3.14.10, PyTorch 
 
 
 Revisão de usabilidade em fix/adaptive-station-navigation: estação adaptativa, seleção compacta, contexto explícito entre módulos, relatório sem imagem duplicada quando não há reconstrução e menu lateral redesenhado. 21 testes frontend e 30 backend aprovados; AppTest real 18,22 s; navegador Docker 1280×800 validou os três fluxos e contexto. V1/limiares preservados; publicação pendente de CI e smoke público.
+
+
+Revisão adaptativa publicada: PR #15, merge 14e000a, CI aprovado. Reinício do Cloud pelo painel autenticado concluiu a atualização da apresentação. Menu novo e imagem única TATU-22 observados publicamente; reconstrução natural em CPU e contexto de relatório/JSON conferidos (31948ae13577602d, 261 mantidos/99 em aberto). Nenhuma intervenção humana nova ou serviço pago.

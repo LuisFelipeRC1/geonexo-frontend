@@ -31,4 +31,4 @@ Dados próprios, processamento em lote, histórico persistente, autenticação, 
 - [x] Snapshot exato em revisão/exportação; relatório distingue inspeção de reconstrução.
 - [x] Menu lateral com marca, numeração, seleção evidente e status compacto.
 - [x] Testes automatizados e navegador local em notebook; PDF sem duplicação renderizado.
-- [ ] CI, integração e smoke público desta revisão.
+- [x] CI 46735225075 aprovado; PR #15 integrado; smoke público da estação e exportação confirmado após reinício do Cloud.
