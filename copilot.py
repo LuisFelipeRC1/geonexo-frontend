@@ -48,7 +48,7 @@ def local_answer(evidence, question='', selected_id=None):
     else:
         answer=f"{evidence['well']} · {evidence['file']}: {stats['measured']:,} medições, sem lacunas; reconstrução dispensada. "
     selected=next((a for a in alerts if a['id']==selected_id),None)
-    if selected and ('regi' in question.lower() or 'alert' in question.lower()):
+    if selected and any(term in question.casefold() for term in ('regi','alert','por que','sinaliz')):
         answer+=f"{selected['label']}: {selected['message']} DEPTH {selected['depth_from']:.5f}–{selected['depth_to']:.5f}. "
     elif alerts:answer+=f"Há {evidence['alerts_total']} regiões candidatas; revise {alerts[0]['label']} primeiro e registre sua avaliação. "
     if missing:answer+='Sem referência verdadeira para calcular erro na lacuna natural. '
