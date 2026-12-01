@@ -308,7 +308,7 @@ def review_page():
                 if focus_label and st.button('Localizar '+focus_label,key='copilot-focus-'+aid):
                     st.session_state[focus_key]=response['focus_region'];st.rerun()
                 if st.button('Usar síntese revisada no relatório',key='copilot-report-'+aid):
-                    st.session_state['copilot-report-'+aid]={'text':response['answer'],'origin':response['origin']}
+                    st.session_state['copilot-report-selection-'+aid]={'text':response['answer'],'origin':response['origin']}
                     st.success('Síntese selecionada para o relatório desta inspeção.')
         else:st.info('Fonte não autorizada para envio externo. Use a revisão e os indicadores locais.')
 
@@ -321,7 +321,7 @@ def reports_page():
     quality(snapshot['integrity'])
     st.write(f"{snapshot['well_name']} · {snapshot['source_file']} · análise {aid}")
     st.caption(f"Criada em {snapshot['created_utc']} (UTC). As observações exportadas refletem o estado atual desta sessão.")
-    copilot=st.session_state.get('copilot-report-'+aid)
+    copilot=st.session_state.get('copilot-report-selection-'+aid)
     if copilot:st.caption('Parecer do Copilot selecionado para este relatório · '+copilot['origin']+': '+copilot['text'])
     a,b=st.columns(2)
     a.download_button('Metadados e observações · JSON',metadata_json(snapshot,notes),f'geonexo-{aid}.json','application/json',use_container_width=True)

@@ -55,9 +55,13 @@ def test_natural_interval_and_module_handoffs_preserve_exact_snapshot(monkeypatc
     assert copilot is not None
     next(button for button in app.button if button.label=='Resumir o poço').click().run()
     assert app.session_state['copilot-response-'+b]['origin']=='Síntese local'
+    next(button for button in app.button if button.label=='Usar síntese revisada no relatório').click().run()
+    assert not app.exception and not app.error
+    assert app.session_state['copilot-report-selection-'+b]['origin']=='Síntese local'
     next(t for t in app.text_area if t.label=='Observação').set_value('Contexto AMP09')
     next(button for button in app.button if button.label=='Salvar revisão na sessão').click().run()
     app.radio(key='module').set_value('Relatórios').run()
+    assert any('Parecer do Copilot selecionado' in c.value for c in app.caption)
     next(s for s in app.selectbox if s.label=='Inspeção da sessão').set_value(a).run()
     app.radio(key='module').set_value('Estação de análise').run()
     next(button for button in app.button if button.label=='Exportar análise').click().run()
