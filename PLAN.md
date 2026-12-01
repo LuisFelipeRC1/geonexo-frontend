@@ -1,15 +1,24 @@
-# Plano de entrega
+# Plano — evolução operacional
 
-## Ordem P0
+## P0
 
-1. [x] Interface original × reconstrução × incerteza usando o runtime científico compartilhado (#7).
-2. [x] Navegação por profundidade e fila de candidatos à revisão.
-3. [x] GeoNexo Lab calcula máscaras e métricas pelo runtime compartilhado (#9).
-4. [ ] Publicação pública do frontend e teste anônimo (#8; falta enviar bundle ao Model Repo e clicar Deploy).
+- [x] Baseline de 38 testes preservado; branches específicas nos dois repositórios.
+- [x] Design system, navegação por sete módulos e remoção de linguagem de competição da UI.
+- [x] Central de operações e acervo com escopo auditado versus disponível.
+- [x] Estação com integridade, intervalo/DEPTH, camadas, contraste e escala.
+- [x] Inferência sob demanda, cache, dois painéis sincronizados e alternativa de quatro.
+- [x] Central de revisão com categorias, localização e marcadores.
 
 ## P1
 
-- [x] GeoNexo Lab completo e máscara percentual ajustável por experimento (#9, backend).
-- [ ] Comparativo científico rastreável (#10).
-- [x] Roteiro e exemplos preparados (#11).
-- [x] Setup, testes, CI e documentação operacional inicial (#12).
+- [x] Notas, decisão manual, situação e filtros, restritos à sessão.
+- [x] PDF, CSV, JSON, NPZ e PNG gerados do snapshot efetivo.
+- [x] Identificação de versão/revisão e estratégia de arquitetura compatível.
+- [x] Validação de modelos preservando métricas, resultados desfavoráveis e cobertura zero.
+- [x] Testes automatizados, integração e navegador local; PDF renderizado.
+- [ ] PR frontend, CI e integração após validação.
+- [ ] Smoke test da nova aplicação pública e exportações no Cloud.
+
+## P2 — não iniciado
+
+Dados próprios, processamento em lote, histórico persistente, autenticação, integrações e implantação privada. Não fazem parte da aparência comercial sem implementação real.

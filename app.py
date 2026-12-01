@@ -1,328 +1,383 @@
 from __future__ import annotations
 
-import os
-import threading
-from pathlib import Path
-
-APP_CACHE = Path(__file__).resolve().parent / '.cache'
-os.environ.setdefault('HF_HOME', str(APP_CACHE / 'huggingface'))
-
+import html
+import json
 import numpy as np
-import plotly.graph_objects as go
 import streamlit as st
-from streamlit.errors import StreamlitSecretNotFoundError
 from geonexo.data import WELLS
-from geonexo_frontend import load_demo_catalog, resolve_model_config
-from geonexo_comparison import comparison_figure, image_figure
+from geonexo.inspection import audit_catalog
+from geonexo.lab_metrics import policy_metrics
+from geonexo_comparison import comparison_figure, paired_figure, image_figure
+from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz,store_snapshot
+from runtime import cached_well,cached_raw,cached_lab,active_model,model_config,cached_model
+from ui_common import theme,quality,contrast_controls,reset_control,PLOT_CONFIG,ROLES,MASKS,CATEGORIES,LIMITATIONS
+from ui_validation import display_metrics
 
-st.set_page_config(page_title='GeoNexo · Da imagem à revisão', page_icon='◈', layout='wide')
-st.markdown('''<style>
-.stApp {background:#f4f7f5;color:#183b35}
-.block-container {padding-top:2rem;max-width:1480px}
-h1,h2,h3 {color:#143e36;letter-spacing:-.025em}
-[data-testid="stSidebar"] {background:#e7efea;border-right:1px solid #cdded5}
-[data-testid="stMetric"] {background:#fff;border:1px solid #d6e2dc;border-radius:14px;padding:14px 18px}
-[data-testid="stMetricLabel"] {color:#526e64}
-.hero {background:#123e35;border-radius:22px;padding:26px 32px;margin:0 0 20px;color:#f5faf7}
-.hero h1 {color:#fff;font-size:2.5rem;margin:4px 0 10px}
-.hero p {color:#c4d9cf;max-width:850px;font-size:1.05rem;margin:0}
-.eyebrow {text-transform:uppercase;letter-spacing:.15em;font-size:.75rem;color:#b8dbb5}
-.legend {display:flex;gap:12px;flex-wrap:wrap;padding:8px 0 16px;font-size:.86rem}
-.legend span {background:white;border:1px solid #d6e2dc;border-radius:20px;padding:6px 13px}
-@media(max-width:700px) {.hero {padding:20px} .hero h1 {font-size:1.8rem}}
-</style>''', unsafe_allow_html=True)
-
-PLOT_CONFIG = {'displayModeBar': True, 'displaylogo': False, 'doubleClick': 'reset', 'scrollZoom': False, 'modeBarButtonsToRemove': ['zoomIn2d','zoomOut2d','autoScale2d','lasso2d','select2d']}
-ROLES = {'tatu22': 'Treinamento', 'antilope25': 'Treinamento', 'coala88': 'Treinamento',
-         'antilope37': 'Validação', 'botorosa47': 'Teste'}
-MASKS = {'blocks': 'Blocos', 'stripes': 'Faixas', 'scattered': 'Pontos dispersos'}
+st.set_page_config(page_title='GeoNexo · Inspeção acústica',page_icon='◈',layout='wide')
+theme()
+MODULES=['Visão geral','Acervo de poços','Estação de análise','Central de revisão','Relatórios','Validação de modelos','Configurações e governança']
+st.session_state.setdefault('records',{})
+st.session_state.setdefault('notes',{})
+st.session_state.setdefault('context',{'well_id':'tatu22','natural':False,'start':0,'count':64})
 
 
-@st.cache_resource(show_spinner=False)
-def cached_well(well_id):
-    return load_demo_catalog(os.getenv('GEONEXO_DATA_CACHE', str(APP_CACHE / 'waid')), well_id)[well_id]
+def navigate(module,well_id=None,natural=False):
+    st.session_state['module']=module
+    if well_id:
+        st.session_state['context']={'well_id':well_id,'natural':natural,'start':0,'count':64}
+        st.session_state.pop('well-control',None);st.session_state.pop('source-control',None)
 
 
-@st.cache_resource(show_spinner=False)
-def cached_natural_well():
-    from geonexo.data import load_natural_gap_example
-    return load_natural_gap_example(os.getenv('GEONEXO_DATA_CACHE', str(APP_CACHE / 'waid')))
+def header(title,subtitle):
+    st.markdown('<div class="kicker">GEONEXO / AMBIENTE DE TRABALHO</div>',unsafe_allow_html=True)
+    st.title(title);st.caption(subtitle)
 
 
-@st.cache_resource(ttl=1800, show_spinner=False)
-def cached_model(repo_id, revision, token):
-    import torch
-    from geonexo.model import load_model
-    from geonexo.model_hub import download_model_bundle
-    torch.set_num_threads(1)
-    bundle = download_model_bundle(repo_id, revision=revision, token=token, cache_dir=os.getenv('HF_HOME'))
-    return (load_model(bundle.weights_path, architecture=bundle.metadata.get('architecture', 'unknown')),
-            bundle.metadata, bundle.commit_sha, threading.Lock())
+def get_model():
+    try:
+        with st.spinner('Preparando o modelo em CPU…'):
+            model,metadata,sha,lock=active_model()
+        st.session_state['active_metadata']={'version':metadata.get('artifact_version','CNN'),'sha':sha,
+            'architecture':metadata.get('architecture'),'repo':model_config()[0]}
+        return model,metadata,sha,lock
+    except Exception as exc:
+        st.error('Modelo indisponível. A inspeção das medições continua disponível. Verifique a revisão e a compatibilidade do artefato em Configurações e governança.')
+        with st.expander('Detalhes técnicos'):st.code(str(exc))
+        return None
 
 
-@st.cache_data(ttl=1800, max_entries=8, show_spinner=False)
-def cached_lab(sha, well_id, start, count, kind, fraction, seed, _well, _model, _lock):
-    from geonexo.service import evaluate_interval
-    with _lock:
-        return evaluate_interval(_well, _model, _well.depth[start:start+count],
-                                 _well.values[start:start+count], start, kind, fraction, seed)
+def context_controls():
+    current=st.session_state['context']
+    with st.form('interval-controls'):
+        a,b,c,d=st.columns([2.2,2.2,1,1])
+        wid=a.selectbox('Poço',list(WELLS),index=list(WELLS).index(current['well_id']),format_func=lambda k:WELLS[k][0],key='well-control')
+        source=b.selectbox('Fonte do intervalo',['AMP00 · amostra inicial','ANTILOPE-37 AMP09 · lacuna natural'],index=int(current['natural']),key='source-control')
+        start=c.number_input('Primeira linha local',0,208,int(current['start']),step=8)
+        count=d.selectbox('Linhas',[32,64],index=int(current['count']==64))
+        submitted=st.form_submit_button('Abrir intervalo',type='primary')
+    if submitted:
+        natural=source.startswith('ANTILOPE')
+        st.session_state['context']={'well_id':'antilope37' if natural else wid,'natural':natural,'start':min(start,64-count) if natural else min(start,240-count),'count':count}
+    cfg=st.session_state['context']
+    try:
+        with st.spinner('Carregando o recorte selecionado…'):
+            well=cached_well(cfg['well_id'],cfg['natural'])
+    except Exception as exc:
+        st.error('Não foi possível abrir o recorte. Verifique a conexão com a fonte WAID e tente novamente.')
+        with st.expander('Detalhes técnicos'):st.code(str(exc))
+        st.stop()
+    with st.expander('Navegação por profundidade'):
+        target=st.number_input('Posicionar intervalo em DEPTH',float(well.depth[0]),float(well.depth[-1]),float(well.depth[cfg['start']]),format='%.5f')
+        if st.button('Localizar profundidade'):
+            cfg['start']=min(int(np.searchsorted(well.depth,target)),len(well.depth)-cfg['count'])
+            st.rerun()
+    source_file='antilope37_AMP09.csv · últimas 64 linhas' if cfg['natural'] else cfg['well_id']+'_AMP00.csv · primeiras 240 linhas'
+    original=well.values[cfg['start']:cfg['start']+cfg['count']]
+    depth=well.depth[cfg['start']:cfg['start']+cfg['count']]
+    st.markdown(f'<div class="context"><b>{well.well_name}</b> &nbsp; / &nbsp; {html.escape(source_file)}<br>DEPTH {depth[0]:.5f}–{depth[-1]:.5f} · {original.shape[0]} × {original.shape[1]} amostras · Petrobras WAID</div>',unsafe_allow_html=True)
+    if cfg['natural']:st.caption('Lacuna terminal publicada na fonte; duas linhas ausentes, sem contexto abaixo. Índices locais referem-se ao recorte das últimas 64 linhas, não ao início de AMP09.')
+    return cfg,well,original,depth,source_file
 
 
-@st.cache_data(ttl=1800, max_entries=8, show_spinner=False)
-def cached_analysis(sha, well_id, start, count, _well, _model, _lock):
-    from geonexo.service import analyze_interval
-    with _lock:
-        return analyze_interval(_well, _model, _well.depth[start:start+count],
-                                _well.values[start:start+count], start, 1e9)
+def remember(snapshot):
+    records=st.session_state['records'];aid=snapshot['analysis_id']
+    if not store_snapshot(records,st.session_state['notes'],snapshot):
+        st.warning('As seis inspeções da sessão possuem revisões salvas. Exporte e remova uma delas em Relatórios antes de registrar outro intervalo. Nenhuma observação foi descartada.')
+        st.button('Abrir relatórios da sessão',on_click=navigate,args=('Relatórios',))
+        st.stop()
+    st.session_state['selected_analysis']=aid
+    return snapshot
 
 
-def reset_control(key, label='Restaurar imagem completa'):
-    if st.button(label, key=f'reset-{key}', use_container_width=True):
-        st.session_state[key] = st.session_state.get(key, 0) + 1
-    return str(st.session_state.get(key, 0))
+def snapshot_selector():
+    records=st.session_state['records']
+    if not records:
+        st.info('Nenhuma inspeção registrada nesta sessão. Abra um intervalo na Estação de análise.')
+        st.button('Abrir estação',on_click=navigate,args=('Estação de análise',))
+        return None
+    keys=list(records)[::-1]
+    preferred=st.session_state.get('selected_analysis',keys[0])
+    aid=st.selectbox('Inspeção da sessão',keys,index=keys.index(preferred) if preferred in keys else 0,
+        format_func=lambda k:f"{records[k]['well_name']} · {records[k]['source_file']} · {k[:8]}")
+    st.caption('Até seis inspeções na memória da sessão. A sessão não é um histórico persistente; exporte os resultados e as observações.')
+    return records[aid]
 
 
-def chart(values, depth, title, limits=None, unit='AMP · dB', identity='', focus=None, abstained=None, shared_reset=None, alerts=None):
-    key = f'{identity}-{title}'
-    revision = reset_control(key) if shared_reset is None else shared_reset
-    if (st.session_state.get(key, 0) if shared_reset is None else int(shared_reset)):
-        focus = None
-    fig = image_figure(values, depth, title, limits, unit, revision, focus, abstained, alerts)
-    st.plotly_chart(fig, use_container_width=True, key=f'{key}-{revision}', config=PLOT_CONFIG)
-
-
-def open_lab():
-    st.session_state['workspace'] = 'GeoNexo Lab'
-
-
-def display_alerts(reference, depth, limits, identity):
-    from geonexo.anomalies import local_anomaly_scores, rank_alerts
-    scores = local_anomaly_scores(reference)
-    scores[~np.isfinite(reference)] = 0
-    alerts = rank_alerts(scores, depth)
-    st.subheader('Regiões atípicas · fila de revisão')
-    st.write('O detector procura valores que destoam da vizinhança acústica. Selecione uma região para encontrá-la na imagem medida.')
-    selection = st.selectbox('Localizar alerta', range(len(alerts)+1),
-        format_func=lambda i: 'Imagem completa' if i == 0 else f"A{i:02d} · profundidade {alerts[i-1]['depth_from']:.3f}–{alerts[i-1]['depth_to']:.3f}",
-        key=f'alert-{identity}')
-    focus = alerts[selection-1] if selection else None
-    if selection and st.button('Localizar na imagem', key=f'locate-{identity}'):
-        st.session_state[f'alerts-reset-{identity}-{selection}'] = 0
-    shared = reset_control(f'alerts-reset-{identity}-{selection}', 'Restaurar imagens relacionadas')
-    a,b = st.columns(2)
+def overview():
+    header('Visão geral','Central de operações e qualidade dos dados disponíveis')
+    audit=audit_catalog();cols=st.columns(4)
+    for col,label,value in zip(cols,['Poços no catálogo','Arquivos AMP auditados','Linhas auditadas','Amostras ausentes auditadas'],[5,audit['files_audited'],f"{audit['rows_audited']:,}",audit['missing_audited']]):col.metric(label,value)
+    st.caption(f"Auditoria dos cinco poços WAID na revisão {audit['revision'][:12]}. Estes totais descrevem arquivos examinados, não dados integralmente carregados no aplicativo.")
+    a,b=st.columns([1.5,1])
     with a:
-        chart(reference, depth, 'Imagem original · contorno do alerta', limits, identity=f'{identity}-{selection}', focus=focus, shared_reset=shared, alerts=alerts)
+        st.subheader('Acesso ao ambiente de inspeção')
+        st.write('O acervo oferece amostras iniciais de 240 × 180 por poço e um intervalo terminal de 64 × 180 de ANTILOPE-37. A estação abre de 32 a 64 linhas por vez.')
+        actions=st.columns(2)
+        actions[0].button('Abrir um poço',on_click=navigate,args=('Acervo de poços',),use_container_width=True)
+        actions[1].button('Iniciar inspeção',on_click=navigate,args=('Estação de análise',),type='primary',use_container_width=True)
+        actions[0].button('Consultar revisão',on_click=navigate,args=('Central de revisão',),use_container_width=True)
+        actions[1].button('Avaliar modelos',on_click=navigate,args=('Validação de modelos',),use_container_width=True)
     with b:
-        chart(scores, depth, 'Desvio local · intensidade relativa', unit='Desvio / σ local', identity=f'{identity}-{selection}', focus=focus, shared_reset=shared, alerts=alerts)
-    if alerts:
-        st.dataframe([{'Alerta': f'A{i:02d}', 'Profundidade inicial': a['depth_from'], 'Profundidade final': a['depth_to'],
-            'Amostra inicial': a['azimuth_from'], 'Amostra final': a['azimuth_to'], 'Sinal local': round(a['score'],3),
-            'Motivo': 'Desvio da vizinhança acústica'} for i,a in enumerate(alerts,1)], use_container_width=True, hide_index=True)
+        with st.container(border=True):
+            st.subheader('Informação ausente identificada')
+            st.write('ANTILOPE-37 · AMP09')
+            st.caption('360 amostras ausentes nas duas últimas linhas. Sem referência verdadeira na lacuna.')
+            st.button('Inspecionar lacuna natural',on_click=navigate,args=('Estação de análise','antilope37',True),use_container_width=True)
+    st.divider()
+    a,b,c=st.columns(3)
+    a.metric('Inspeções na sessão',len(st.session_state['records']))
+    b.metric('Recortes disponíveis',6)
+    active=st.session_state.get('active_metadata')
+    c.metric('Modelo carregado',active['version'] if active else 'Sob demanda')
+    st.caption(('Revisão ativa: '+active['sha']) if active else 'Modelo configurado: LuisFelipeRC/geonexo-models · revisão '+model_config()[1]+'. A versão efetiva é identificada após carregar os pesos.')
+    if st.session_state['records']:
+        st.dataframe([{'Análise':r['analysis_id'],'Poço':r['well_name'],'Arquivo':r['source_file'],'Amostras ausentes':r['integrity']['missing'],'Modelo':(r['model'] or {}).get('version','Não executado')} for r in st.session_state['records'].values()],hide_index=True,use_container_width=True)
+    st.caption('Disponibilidade dos dados: catálogo auditado incorporado; download dos recortes verificado ao abri-los. Benefícios de produtividade e economia ainda não foram validados em uso operacional.')
+
+
+def catalog_page():
+    header('Acervo de poços','Catálogo auditado e recortes disponíveis para processamento')
+    audit=audit_catalog();a,b=st.columns([2,1])
+    query=a.text_input('Pesquisar poço',placeholder='Nome ou identificador')
+    missing=b.selectbox('Ausência na auditoria',['Todos','Com ausência','Sem ausência'])
+    selected=[w for w in audit['wells'] if query.casefold() in (w['well_id']+w['well_name']).casefold()
+        and (missing=='Todos' or (w['missing_audited']>0)==(missing=='Com ausência'))]
+    if not selected:st.info('Nenhum poço corresponde aos filtros.');return
+    st.dataframe([{'Poço':w['well_name'],'Arquivos auditados':w['files_audited'],'Linhas auditadas':w['rows_audited'],'Ausentes auditadas':w['missing_audited'],'Recorte disponível':'240 × 180 · AMP00','Fonte':'Petrobras WAID','Papel no v1':ROLES[w['well_id']]} for w in selected],hide_index=True,use_container_width=True)
+    wid=st.selectbox('Poço do acervo',[w['well_id'] for w in selected],format_func=lambda k:WELLS[k][0])
+    record=next(w for w in selected if w['well_id']==wid)
+    with st.expander('Arquivos associados e escopo'):
+        st.write(', '.join(record['files']))
+        st.caption('Arquivos auditados não estão integralmente carregados nem disponíveis para processamento completo nesta versão. A revisão identifica a fonte; não é uma data de aquisição.')
+        st.code(audit['revision'])
+    if st.button('Carregar metadados do recorte'):
+        try:
+            well=cached_well(wid)
+            st.write(f'DEPTH {well.depth[0]:.5f}–{well.depth[-1]:.5f} · {well.values.shape[0]} × {well.values.shape[1]} · {well.values.size:,} amostras carregadas.')
+            st.caption('Amostra inicial completa, sem lacunas naturais; não é toda a extensão do poço.')
+        except Exception as exc:st.error(f'Falha ao carregar o recorte: {exc}')
+    st.button('Iniciar inspeção deste poço',on_click=navigate,args=('Estação de análise',wid),type='primary')
+    if wid=='antilope37':st.button('Abrir recorte natural AMP09',on_click=navigate,args=('Estação de análise',wid,True))
+
+
+def station_page():
+    header('Estação de análise','Inspeção acústica, integridade e reconstrução assistida')
+    cfg,well,original,depth,source_file=context_controls()
+    missing=int(np.sum(~np.isfinite(original)))
+    base=f"{cfg['well_id']}-{cfg['natural']}-{cfg['start']}-{cfg['count']}"
+    limits,colors=contrast_controls(original)
+    raw=reviewed=model_info=None
+    threshold=.08
+    if missing:
+        st.info(f'{missing} amostras ausentes na fonte. A reconstrução será executada somente quando solicitada.')
+        policy=st.radio('Política de revisão',['Mais revisão','Maior cobertura','Limiar manual'],horizontal=True)
+        threshold={'Mais revisão':.08,'Maior cobertura':.20}.get(policy,.08)
+        if policy=='Limiar manual':threshold=st.slider('Limiar do sinal experimental',0.,.30,.08,.005)
+        if st.button('Executar reconstrução',type='primary'):st.session_state['run-'+base]=True
+        if st.session_state.get('run-'+base):
+            bundle=get_model()
+            if bundle:
+                model,meta,sha,lock=bundle
+                try:
+                    with st.spinner('Reconstruindo o intervalo em CPU…'):
+                        raw=cached_raw(sha,cfg['well_id'],cfg['natural'],cfg['start'],cfg['count'],well,model,lock)
+                    from geonexo.service import review_lab_result
+                    reviewed=review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],'uncertainty_score':raw['uncertainty_score']},threshold)
+                    model_info=st.session_state['active_metadata'].copy()
+                except Exception as exc:st.error(f'Falha na reconstrução. Medições originais preservadas: {exc}')
+    else:st.caption('Intervalo completo · medições preservadas · nenhuma inferência necessária.')
+    snapshot=remember(create_snapshot(well,original,depth,cfg['start'],source_file,raw,reviewed,model_info,
+        {'threshold':threshold if raw else None,'seed':7,'mc_samples':8 if raw else 0,'natural':cfg['natural']},limits,colors))
+    quality(snapshot['integrity'])
+    st.caption('Processamento: '+('reconstrução concluída / cache por revisão e intervalo' if raw else 'inspeção sem inferência')+' · Modelo: '+(model_info['version']+' / '+model_info['sha'][:12] if model_info else 'não executado'))
+    mode=st.selectbox('Camada de inspeção',['Comparação lado a lado','Original','Reconstrução assistida','Divergência das previsões','Regiões em aberto','Desvios acústicos','Comparação detalhada · 4 painéis'])
+    rev=reset_control('station-reset-'+base)
+    revision=base+'-'+rev
+    out=snapshot['reconstruction']
+    if mode=='Comparação lado a lado':
+        fig=paired_figure(original,out,depth,limits,revision,snapshot['abstained_mask'],colors)
+        if not raw:
+            fig.layout.annotations[1].text='Entrada · reconstrução não executada' if missing else 'Medições preservadas · sem inferência'
+    elif mode=='Comparação detalhada · 4 painéis':
+        if not raw:st.info('Execute a reconstrução de uma lacuna para comparar entrada, previsão e saída.');return
+        lab={'reference':original,'masked':original,'model':snapshot['raw'],'artificial_mask':~np.isfinite(original)}
+        fig=comparison_figure(lab,reviewed,depth,limits,True,revision,True,colors)
+        st.caption('O painel Original contém a lacuna natural; não há referência verdadeira escondida.')
     else:
-        st.info('Nenhum candidato ultrapassou o critério de desvio local neste recorte.')
-    st.caption('Método: diferença absoluta em relação à média de uma janela 11 × 11, dividida pelo desvio padrão local. '
-               'A vizinhança é circular no azimute; na profundidade, os valores de borda são replicados sem ligar o início ao final. '
-               'Agrupa linhas contíguas e indica o pico azimutal, não a extensão de uma estrutura geológica. '
-               'Limiar de seleção: maior entre 2 e média + 1,5 desvios dos máximos por linha. Não é diagnóstico.')
+        values={'Original':original,'Reconstrução assistida':out,'Divergência das previsões':snapshot['signal'],
+                'Regiões em aberto':np.where(snapshot['abstained_mask'],1.,np.nan),'Desvios acústicos':snapshot['anomaly_score']}[mode]
+        if values is None:st.info('Execute a reconstrução para obter divergência das previsões.');return
+        acoustic=mode in ['Original','Reconstrução assistida']
+        unit='AMP · dB' if acoustic else ('Sinal experimental' if 'Divergência' in mode else 'Sinal relativo')
+        fig=image_figure(values,depth,mode,limits if acoustic else None,unit,revision,
+            abstained=snapshot['abstained_mask'] if mode=='Reconstrução assistida' else None)
+        if acoustic:fig.data[0].colorscale=colors
+    st.plotly_chart(fig,use_container_width=True,key='station-'+revision+'-'+mode,config=PLOT_CONFIG)
+    st.caption('Escuro: sem valor · Âmbar: estimativa retirada · AMP em dB · DEPTH na unidade publicada · horizontal em índices. Cobertura não indica precisão.')
+    a,b=st.columns(2)
+    a.button('Revisar regiões deste intervalo',on_click=navigate,args=('Central de revisão',),use_container_width=True)
+    b.button('Exportar análise',on_click=navigate,args=('Relatórios',),use_container_width=True)
 
 
-def display_metrics(lab, report, threshold):
-    from geonexo.lab_metrics import error_maps, risk_coverage, signal_distribution
-    st.subheader('03 · Compare o erro, junto com a cobertura')
-    st.write('O original guardado permite medir o erro onde ocultamos dados. MAE é o erro absoluto médio; RMSE dá mais peso aos erros grandes. Menores são melhores.')
-    rows = []
-    for stage, label, n in [('before','Toda a lacuna',report['before_count']), ('after','Apenas pixels mantidos',report['after_count'])]:
-        for method, name in [('baseline','OpenCV'), ('model','CNN')]:
-            scores = report[stage][method]
-            rows.append({'Avaliação': label, 'Método': name, 'Pixels comparados': n,
-                         'MAE (dB)': f"{scores['mae']:.4f}" if scores else 'Não aplicável',
-                         'RMSE (dB)': f"{scores['rmse']:.4f}" if scores else 'Não aplicável'})
-    st.table(rows)
-    if not report['after_count']:
-        st.info('Não aplicável — nenhuma estimativa mantida para comparação. Ausência de erro calculável não significa erro zero.')
-    st.caption('OpenCV e CNN usam exatamente os mesmos pixels em cada etapa. A política é aplicada à CNN; o OpenCV é avaliado nesse mesmo subconjunto para comparação justa. Menor cobertura não garante menor erro.')
-    with st.expander('Análise técnica · percentis, histograma e erro versus cobertura', expanded=False):
-        show_technical = st.checkbox('Carregar gráficos técnicos')
-        if show_technical:
-            distribution = signal_distribution(lab)
-            st.dataframe([{'Percentil':k, 'Sinal':v} for k,v in distribution['quantiles'].items()], hide_index=True, use_container_width=True)
-            edges = np.asarray(distribution['edges'])
-            if edges.size:
-                fig = go.Figure(go.Bar(x=(edges[:-1]+edges[1:])/2, y=distribution['histogram'], marker_color='#26765d'))
-                fig.add_vline(x=threshold, line_color='#b44823', annotation_text='Limiar atual')
-                fig.update_layout(height=270, xaxis_title='Sinal para revisão', yaxis_title='Pixels ocultados', margin=dict(t=30,b=40))
-                st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
-            st.caption(f"{report['rejected']} pixels retirados no limiar {threshold:.3f}; {distribution['invalid']} sinais não finitos. Sinal = divergência entre oito previsões, normalizada pelo intervalo P99–P1 da entrada medida. Não é probabilidade de erro.")
-            curve = risk_coverage(lab, threshold)
-            fig = go.Figure()
-            for metric in ['mae','rmse']:
-                fig.add_trace(go.Scatter(x=[p['coverage'] for p in curve],
-                    y=[p['after']['model'][metric] if p['after']['model'] else None for p in curve],
-                    customdata=[[p['threshold'],p['abstention']] for p in curve], mode='lines+markers', name=metric.upper(),
-                    hovertemplate='Mantido %{x:.1f}%<br>Erro %{y:.4f} dB<br>Limiar %{customdata[0]:.4f}<br>Retirado %{customdata[1]:.1f}%<extra>%{fullData.name}</extra>'))
-            fig.add_vline(x=report['coverage'], line_dash='dot', annotation_text='Política atual')
-            fig.update_layout(height=330, xaxis_title='Cobertura da lacuna (%)', yaxis_title='Erro nos pixels mantidos (dB)', margin=dict(t=30,b=40))
-            st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
-            st.caption('Cada ponto reaplica um limiar às mesmas previsões em cache. Não há nova inferência. A curva descreve este experimento; não escolhe uma política ótima nem demonstra calibração.')
-    if st.checkbox('Abrir mapas de erro e divergência'):
-        errors = error_maps(lab)
-        maximum = max(float(np.nanmax(values)) for values in errors.values())
-        shared = reset_control(f'errors-reset-{identity}', 'Restaurar mapas de erro')
-        a,b = st.columns(2)
-        with a:
-            chart(errors['baseline'], depth, 'Erro absoluto · OpenCV', (0,maximum), 'Erro · dB', identity, shared_reset=shared)
-        with b:
-            chart(errors['model'], depth, 'Erro absoluto · CNN', (0,maximum), 'Erro · dB', identity, shared_reset=shared)
-        signal = np.where(np.asarray(lab['artificial_mask'],bool), np.asarray(lab['uncertainty_score'],float), np.nan)
-        chart(signal, depth, 'Divergência entre previsões', unit='Sinal relativo', identity=identity)
-        st.caption('Os dois mapas de erro compartilham sua escala, separada da escala acústica. A divergência tem escala própria e não mede erro observado.')
+def review_page():
+    header('Central de revisão','Regiões candidatas, decisões e observações do especialista')
+    snapshot=snapshot_selector()
+    if snapshot is None:return
+    aid=snapshot['analysis_id'];notes=st.session_state['notes'].setdefault(aid,{})
+    a,b=st.columns(2)
+    category=a.selectbox('Categoria',['Todas',*CATEGORIES.values()])
+    status=b.selectbox('Situação',['Todas','Pendente','Revisado'])
+    items=[i for i in snapshot['candidates'] if (category=='Todas' or CATEGORIES[i['category']]==category)
+           and (status=='Todas' or notes.get(i['region_id'],{}).get('status','Pendente')==status)]
+    st.caption('Decisões e observações existem somente nesta sessão. Não alteram a matriz nem convertem estimativas em medições.')
+    if not items:st.info('Nenhuma região corresponde aos filtros.');return
+    st.dataframe([{'Região':i['label'],'Poço':snapshot['well_name'],'Categoria':CATEGORIES[i['category']],'DEPTH inicial':i['depth_from'],'DEPTH final':i['depth_to'],'Amostras':f"{i['azimuth_from']}–{i['azimuth_to']}",'Escore':round(i['score'],4) if i['score'] is not None else None,'Situação':notes.get(i['region_id'],{}).get('status','Pendente')} for i in items],hide_index=True,use_container_width=True)
+    rid=st.selectbox('Localizar região',[i['region_id'] for i in items],format_func=lambda k:next(i['label']+' · '+CATEGORIES[i['category']] for i in items if i['region_id']==k))
+    item=next(i for i in items if i['region_id']==rid)
+    st.write(item['message'])
+    reset=reset_control('review-reset-'+aid+'-'+rid,'Restaurar imagens relacionadas')
+    focus=item if reset=='0' else None
+    rev=aid+rid+reset
+    # Markers retain the complete queue order, regardless of table filters.
+    original=snapshot['original'];related=snapshot['anomaly_score'] if item['category']=='local_deviation' else np.where(~np.isfinite(original) if item['category']=='missing' else snapshot['abstained_mask'],1.,np.nan)
+    left=image_figure(original,snapshot['depth'],'Original · região selecionada',snapshot['limits'],revision=rev,focus=focus,alerts=snapshot['candidates'])
+    right=image_figure(related,snapshot['depth'],CATEGORIES[item['category']],limits=None if item['category']=='local_deviation' else (0,1),unit='Sinal relativo' if item['category']=='local_deviation' else 'Máscara · 1 = categoria',revision=rev,focus=focus,alerts=snapshot['candidates'])
+    a,b=st.columns(2)
+    a.plotly_chart(left,use_container_width=True,key='review-left-'+rev,config=PLOT_CONFIG)
+    b.plotly_chart(right,use_container_width=True,key='review-right-'+rev,config=PLOT_CONFIG)
+    prior=notes.get(rid,{})
+    with st.form('note-'+aid+'-'+rid):
+        state=st.selectbox('Situação da revisão',['Pendente','Revisado'],index=int(prior.get('status')=='Revisado'))
+        observation=st.text_area('Observação',prior.get('observation',''),max_chars=4000)
+        decision=st.text_area('Decisão manual',prior.get('decision',''),max_chars=2000)
+        if st.form_submit_button('Salvar revisão na sessão',type='primary'):
+            notes[rid]={'status':state,'observation':observation,'decision':decision}
+            st.success('Revisão salva nesta sessão. Exporte para preservar o registro.')
+    st.download_button('Exportar fila e observações · CSV',candidates_csv(snapshot,notes),f'geonexo-{aid}-revisao.csv','text/csv')
+
+
+def reports_page():
+    header('Relatórios','Exportações da análise efetivamente realizada, com procedência e versão')
+    snapshot=snapshot_selector()
+    if snapshot is None:return
+    aid=snapshot['analysis_id'];notes=st.session_state['notes'].get(aid,{})
+    quality(snapshot['integrity'])
+    st.write(f"{snapshot['well_name']} · {snapshot['source_file']} · análise {aid}")
+    st.caption(f"Criada em {snapshot['created_utc']} (UTC). As observações exportadas refletem o estado atual desta sessão.")
+    a,b=st.columns(2)
+    a.download_button('Metadados e observações · JSON',metadata_json(snapshot,notes),f'geonexo-{aid}.json','application/json',use_container_width=True)
+    b.download_button('Regiões candidatas · CSV',candidates_csv(snapshot,notes),f'geonexo-{aid}-revisao.csv','text/csv',use_container_width=True)
+    if st.button('Preparar relatório PDF e matrizes',type='primary'):
+        try:
+            from reporting import report_pdf,image_png
+            with st.spinner('Preparando os arquivos desta análise…'):
+                st.session_state['exports']={'analysis_id':aid,'note_hash':json.dumps(notes,sort_keys=True),
+                    'pdf':report_pdf(snapshot,notes),'csv':matrix_csv(snapshot),'npz':matrix_npz(snapshot),
+                    'original_png':image_png(snapshot,'original'),'output_png':image_png(snapshot,'reconstruction',True)}
+        except Exception as exc:st.error(f'Não foi possível gerar os arquivos. JSON e fila CSV continuam disponíveis: {exc}')
+    bundle=st.session_state.get('exports')
+    if bundle and bundle['analysis_id']==aid and bundle['note_hash']==json.dumps(notes,sort_keys=True):
+        st.download_button('Baixar relatório de inspeção assistida · PDF',bundle['pdf'],f'geonexo-{aid}.pdf','application/pdf',type='primary')
+        a,b=st.columns(2)
+        a.download_button('Matrizes e estados · CSV',bundle['csv'],f'geonexo-{aid}-matrizes.csv','text/csv')
+        b.download_button('Matrizes e máscaras · NPZ',bundle['npz'],f'geonexo-{aid}.npz','application/octet-stream')
+        a.download_button('Imagem original · PNG',bundle['original_png'],f'geonexo-{aid}-original.png','image/png')
+        b.download_button('Resultado revisado · PNG',bundle['output_png'],f'geonexo-{aid}-resultado.png','image/png')
+    st.caption('CSV/NPZ preservam valores medidos, estimados e ausentes; PNG/PDF são visualizações. Os originais da fonte não são sobrescritos. O relatório não é um laudo geológico certificado.')
+    with st.expander('Gerenciar memória da sessão'):
+        st.caption('Remover esta inspeção também remove suas observações desta sessão. Exporte os arquivos antes de remover. Nenhum arquivo de origem é alterado.')
+        if st.button('Remover esta inspeção da sessão'):
+            st.session_state['records'].pop(aid,None)
+            st.session_state['notes'].pop(aid,None)
+            st.session_state.pop('exports',None)
+            st.session_state.pop('selected_analysis',None)
+            st.rerun()
+
+
+def validation_page():
+    header('Validação de modelos','Experimentos controlados com referência verdadeira e comparação entre métodos')
+    cfg,well,reference,depth,source_file=context_controls()
+    if cfg['natural']:st.info('A máscara artificial será aplicada somente às medições conhecidas; lacunas naturais continuam separadas.')
+    a,b=st.columns(2)
+    kind=a.selectbox('Formato da máscara',list(MASKS),format_func=MASKS.get)
+    fraction=b.slider('Fração solicitada (%)',5,40,18)/100
+    with st.expander('Parâmetros do experimento'):
+        seed=st.number_input('Semente',0,10000,7)
+    settings=(cfg['well_id'],cfg['natural'],cfg['start'],cfg['count'],kind,fraction,int(seed),model_config()[1])
+    if st.button('Executar experimento',type='primary'):
+        bundle=get_model()
+        if bundle:
+            model,meta,sha,lock=bundle
+            try:
+                with st.spinner('Calculando reconstruções e métricas…'):
+                    lab=cached_lab(sha,cfg['well_id']+str(cfg['natural']),cfg['start'],cfg['count'],kind,fraction,int(seed),well,model,lock)
+                st.session_state['experiment']={'settings':settings,'lab':lab,'sha':sha,'version':meta.get('artifact_version')}
+            except Exception as exc:st.error(f'Experimento não concluído: {exc}')
+    exp=st.session_state.get('experiment')
+    if not exp or exp['settings']!=settings:st.info('Configure a máscara e execute o experimento para obter resultados.');return
+    lab=exp['lab'];policy=st.radio('Política de revisão',['Maior cobertura','Mais revisão','Ajustar manualmente'],horizontal=True)
+    threshold={'Maior cobertura':.2,'Mais revisão':.08}.get(policy,.08)
+    if policy=='Ajustar manualmente':threshold=st.slider('Limiar do sinal para revisão',0.,.30,.08,.005)
+    from geonexo.service import review_lab_result
+    result=review_lab_result(lab,threshold);report=policy_metrics(lab,threshold)
+    a,b,c=st.columns(3)
+    a.metric('Ocultados',report['total']);b.metric('Estimativas mantidas',report['accepted']);c.metric('Em aberto',report['rejected'])
+    st.caption(f"Fração real: {report['hidden_percent']:.2f}% da imagem · Cobertura: {report['coverage']:.2f}% da lacuna · {well.well_name}: {ROLES[cfg['well_id']]} do v1 · Modelo {exp['version']} / {exp['sha'][:12]}")
+    if ROLES[cfg['well_id']]=='Treinamento':st.caption('Exemplo de treinamento: não é evidência independente de generalização.')
+    limits,colors=contrast_controls(reference)
+    overlay=st.toggle('Destacar regiões em aberto',True)
+    reveal=st.toggle('Revelar a referência verdadeira',True)
+    revision=reset_control('validation-reset','Restaurar zoom dos quatro gráficos')+'-'+str(settings)
+    fig=comparison_figure(lab,result,depth,limits,overlay,revision,reveal,colors)
+    st.plotly_chart(fig,use_container_width=True,key='validation-'+revision,config=PLOT_CONFIG)
+    st.caption('Original guardado somente para avaliação. A política usa a entrada mascarada, sem acesso aos valores ocultados. O indicador experimental não é probabilidade de erro.')
+    display_metrics(lab,report,threshold,depth,str(settings))
+    with st.expander('OpenCV · reconstrução de referência'):
+        if st.checkbox('Exibir reconstrução OpenCV'):
+            st.plotly_chart(image_figure(lab['baseline'],depth,'OpenCV · Telea',limits),use_container_width=True,config=PLOT_CONFIG)
+    st.download_button('Exportar métricas do experimento · JSON',json.dumps({'well_id':cfg['well_id'],'source_file':source_file,'row_start':cfg['start'],'rows':cfg['count'],'mask':kind,'fraction':fraction,'seed':int(seed),'threshold':threshold,'sha':exp['sha'],'report':report,'limitations':LIMITATIONS},ensure_ascii=False,indent=2),file_name='geonexo-validacao.json',mime='application/json')
+
+
+def governance():
+    header('Configurações e governança','Versões, metodologia, fontes e limites de uso')
+    repo,revision,_=model_config()
+    a,b=st.columns(2)
+    with a:
+        st.subheader('Artefato de inferência')
+        st.write(repo)
+        value=st.text_input('Branch, tag ou commit do modelo',revision)
+        if st.button('Aplicar revisão e verificar compatibilidade'):
+            st.session_state['model_revision']=value
+            cached_model.clear()
+            get_model()
+        active=st.session_state.get('active_metadata')
+        if active:st.json(active)
+        else:st.caption('Modelo ainda não carregado nesta sessão. A inspeção de imagens completas dispensa pesos.')
+    with b:
+        st.subheader('Proveniência e escopo')
+        st.write('Petrobras · Wellbore Acoustic Image Database (WAID) · CC BY 4.0')
+        st.code(audit_catalog()['revision'])
+        st.caption('AMP em dB conforme README oficial WAID. DEPTH sem unidade confirmada no CSV; azimute por índice amostral. Nomes e profundidades foram mascarados pelo publicador.')
+        st.markdown('[Fonte e licença WAID](https://github.com/petrobras/waid) · [Contrato do motor](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/API_CONTRACT.md)')
+    st.subheader('Metodologia e limitações')
+    st.write(LIMITATIONS)
+    st.caption('O detector de desvios compara a amostra com a média da vizinhança 11 × 11 normalizada pelo desvio padrão local. Continuidade circular apenas no azimute; profundidade com borda replicada. Regiões ausentes/retiradas são intervalos de linhas contíguas, não estruturas geológicas segmentadas.')
+    st.subheader('Versões e compatibilidade')
+    st.table([{'Versão':'geonexo-cnn-v1.0.0','Arquitetura':'SmallDenoiser + Dropout2d','Revisão publicada':'c18d1a24d483','Estado':'Experimental · avaliação documentada'}])
+    st.write('Cada resultado guarda a revisão imutável que o produziu. Trocar branch/tag não converte arquitetura: uma arquitetura diferente exige carregador e pré-processamento compatíveis no motor. Comparações futuras devem repetir o mesmo poço, intervalo, máscara e semente. Não há segundo modelo compatível publicado para comparação numérica entre versões nesta versão.')
+    st.markdown('[Evidências experimentais](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/VALIDATION.md) · [Diagnóstico do v1](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md)')
+    st.caption('Código GeoNexo: licença ainda não definida; a licença do dataset não transfere direitos ao código. Sessão sem autenticação ou histórico persistente. Use apenas dados públicos autorizados. Serviços gratuitos, CPU integrada, orçamento R$ 0.')
 
 
 with st.sidebar:
-    st.markdown('## ◈ GeoNexo')
-    st.caption('Leitura assistida de imagens acústicas')
-    mode = st.radio('Espaço de trabalho', ['Demonstração guiada','Explorar imagem','IA e incerteza','Alertas','GeoNexo Lab'], key='workspace')
-    st.divider()
-    st.markdown('**Medido → estimado → revisado**')
-    st.caption('Uma cor é um valor acústico. Uma estimativa é uma proposta. Uma região em aberto pede revisão do especialista.')
-
-st.markdown('''<div class="hero"><div class="eyebrow">GeoNexo / visualizador inteligente</div>
-<h1>Da informação ausente à decisão assistida.</h1><p>Compare a medição, a reconstrução e a decisão de manter um trecho em aberto. O especialista continua no controle.</p></div>''', unsafe_allow_html=True)
-with st.expander('Primeira visita? Entenda a imagem em 30 segundos', expanded=True):
-    st.write('Esta é uma imagem acústica real da parede de um poço, como um cilindro aberto e estendido sobre uma mesa. '
-             'Cada linha acompanha a profundidade e cada coluna é uma posição amostrada ao redor da parede. As cores representam atenuação acústica em dB; não são fotografias nem tipos de rocha.')
-    st.caption('Profundidade: valores publicados, sem unidade confirmada no CSV AMP. Horizontal: 180 índices de amostra, não graus. Dados Petrobras WAID · CC BY 4.0.')
-
-demo = mode == 'Demonstração guiada'
-lab_mode = demo or mode == 'GeoNexo Lab'
-natural_example = mode == 'IA e incerteza' and st.sidebar.toggle('Ver lacuna natural · ANTILOPE-37', value=False)
-if demo:
-    well_id, start, count, kind, fraction, seed = 'tatu22',0,64,'blocks',.18,7
-elif natural_example:
-    well_id, start, count, kind, fraction, seed = 'antilope37',0,64,'natural',0.,7
-    st.sidebar.caption('AMP09 · últimas 64 linhas. Duas linhas ausentes no final do perfil; sem contexto abaixo e sem referência verdadeira na lacuna.')
-else:
-    with st.sidebar.form('intervalo'):
-        well_id = st.selectbox('Poço', list(WELLS), format_func=lambda k: f'{WELLS[k][0]} · {ROLES[k]}')
-        region = st.selectbox('Região da amostra', ['Início','Centro','Final','Personalizada'])
-        kind = st.selectbox('Formato da lacuna', list(MASKS), format_func=MASKS.get) if lab_mode else 'blocks'
-        fraction = st.slider('Fração solicitada (%)',5,40,18)/100 if lab_mode else .18
-        with st.expander('Configurações avançadas'):
-            custom_start = st.slider('Primeira linha',0,176,0,8)
-            count = st.select_slider('Quantidade de linhas', [32,64], value=64)
-            seed = st.number_input('Semente da máscara',0,10000,7) if lab_mode else 7
-        st.form_submit_button('Executar experimento' if lab_mode else 'Abrir recorte', use_container_width=True)
-    start = {'Início':0, 'Centro':88, 'Final':240-count, 'Personalizada':custom_start}[region]
+    st.markdown('<div class="brand">GeoNexo<small>INSPEÇÃO & QUALIDADE</small></div>',unsafe_allow_html=True)
+    st.caption('Imagens acústicas de poços')
+    module=st.radio('Ambiente de trabalho',MODULES,key='module')
+    st.divider();st.caption('CPU integrada · fontes públicas\n\nModelo experimental · revisão humana')
 try:
-    with st.spinner('Abrindo a amostra WAID selecionada…'):
-        well = cached_natural_well() if natural_example else cached_well(well_id)
+    {'Visão geral':overview,'Acervo de poços':catalog_page,'Estação de análise':station_page,
+     'Central de revisão':review_page,'Relatórios':reports_page,'Validação de modelos':validation_page,
+     'Configurações e governança':governance}[module]()
 except Exception as exc:
-    st.error(f'Não foi possível abrir os dados WAID: {exc}')
-    st.stop()
-reference, depth = well.values[start:start+count], well.depth[start:start+count]
-identity = f'{mode}-{well_id}-{start}-{count}-{kind}-{fraction}-{seed}'
-limits = (float(np.nanmin(reference)),float(np.nanmax(reference)))
-st.caption(f'{well.well_name} · {ROLES[well_id]} do modelo v1 · {len(depth)} × {reference.shape[1]} amostras · DEPTH {depth[0]:.3f}–{depth[-1]:.3f}')
-if lab_mode:
-    st.caption('Este poço participou do treinamento: demonstração, não avaliação independente.' if ROLES[well_id] == 'Treinamento'
-               else f'Poço reservado para {ROLES[well_id].lower()} no treino v1. Um único recorte não resume a generalização do modelo.')
-contrast = st.radio('Contraste da imagem', ['Escala completa','Realçar detalhes (P2–P98)'], horizontal=True)
-if contrast != 'Escala completa':
-    limits = tuple(np.nanpercentile(reference,[2,98]))
-    st.caption('Contraste visual: extremos abaixo de P2 e acima de P98 saturam as cores. Os valores, as métricas e as previsões permanecem intactos. Todos os painéis acústicos usam os mesmos limites.')
-
-if mode == 'Explorar imagem':
-    chart(reference,depth,'Imagem original · amostras medidas',limits,identity=identity)
-    st.info('As cinco amostras padrão não têm lacunas naturais. No Lab você pode ocultar dados de propósito e comparar a estimativa com o original.')
-    st.button('Experimentar uma lacuna no Lab', on_click=open_lab)
-elif mode == 'Alertas':
-    display_alerts(reference,depth,limits,identity)
-elif mode == 'IA e incerteza' and np.isfinite(reference).all():
-    st.info('Este recorte está completo. Mover um limiar não mudaria a imagem: todos os valores medidos são preservados. O modelo nem precisa ser carregado.')
-    chart(reference,depth,'Imagem completa · nenhuma inferência necessária',limits,identity=identity)
-    st.button('Criar uma lacuna simulada no Lab', on_click=open_lab)
-else:
-    try:
-        try:
-            secrets = dict(st.secrets)
-        except StreamlitSecretNotFoundError:
-            secrets = {}
-        repo, rev, token = resolve_model_config(secrets)
-        with st.sidebar.expander('Modelo e atualização'):
-            revision_input = st.text_input('Revisão do modelo (branch, tag ou commit)', rev)
-            if st.button('Aplicar revisão / buscar atualização'):
-                st.session_state['model_revision'] = revision_input
-                cached_model.clear()
-                cached_lab.clear()
-                cached_analysis.clear()
-            revision = st.session_state.get('model_revision', rev)
-        with st.spinner('Carregando o modelo público para CPU…'):
-            model,metadata,sha,model_lock = cached_model(repo,revision,token)
-        st.sidebar.caption(f"{metadata.get('artifact_version','CNN')} · CPU · {sha[:12]}")
-    except Exception as exc:
-        st.error('Não foi possível carregar este modelo. Explore a imagem original ou verifique a revisão e a arquitetura do bundle.')
-        with st.expander('Detalhes para suporte'):
-            st.code(str(exc))
-        st.stop()
-    if lab_mode:
-        from geonexo.service import review_lab_result
-        from geonexo.lab_metrics import policy_metrics
-        st.subheader('01 · Oculte um trecho e observe a reconstrução')
-        st.write('O original fica guardado para conferir o resultado. A CNN recebe a imagem incompleta e a máscara, sem acesso aos valores escondidos.')
-        with st.spinner('Reconstruindo o recorte uma vez…'):
-            lab = cached_lab(sha,well_id,start,count,kind,fraction,int(seed),well,model,model_lock)
-        st.subheader('02 · Decida quanto manter e quanto revisar')
-        policy = st.radio('Política de revisão', ['Maior cobertura','Mais revisão','Ajustar manualmente'], horizontal=True, index=0)
-        threshold = {'Maior cobertura':.20,'Mais revisão':.08}.get(policy,.08)
-        if policy == 'Ajustar manualmente':
-            threshold = st.slider('Limiar do sinal para revisão',0.,.30,.08,.005)
-        result, report = review_lab_result(lab,threshold), policy_metrics(lab,threshold)
-        cols = st.columns(3)
-        cols[0].metric('Ocultados na imagem',f"{report['total']:,}",f"{report['hidden_percent']:.2f}% do recorte",delta_color='off')
-        cols[1].metric('Estimativas mantidas',f"{report['accepted']:,}",f"{report['coverage']:.2f}% da lacuna",delta_color='off')
-        cols[2].metric('Em aberto para revisão',f"{report['rejected']:,}",f"{report['abstention']:.2f}% da lacuna",delta_color='off')
-        st.caption(f"Previsões brutas válidas: {report['valid']} / {report['total']}. Fração solicitada: {fraction:.0%}; a máscara em blocos pode ultrapassar essa fração. Limiar atual: {threshold:.3f}. Trocar a política reutiliza a mesma inferência.")
-        if report['coverage'] <= 10:
-            st.warning('Quase toda a lacuna ficou em aberto.' if report['accepted'] else 'Nenhuma estimativa foi mantida. A previsão bruta continua no painel 03.')
-        elif report['accepted'] == report['total']:
-            st.info('Toda a lacuna foi preenchida pelo critério atual. Isso não comprova que as estimativas estejam corretas.')
-        st.markdown('<div class="legend"><span>Cores · valor acústico</span><span>Contorno pontilhado · trecho ocultado</span><span>🟨 Amarelo · retirado para revisão</span><span>Escuro · sem valor</span></div>',unsafe_allow_html=True)
-        a,b,c = st.columns([1,1,1])
-        with a:
-            reveal = st.toggle('Revelar o original guardado',value=not demo)
-        with b:
-            overlay = st.toggle('Destacar regiões em aberto',value=True)
-        with c:
-            reset = reset_control('comparison_reset','Restaurar zoom dos quatro gráficos')
-        revision = f'{identity}-{sha}-{reset}'
-        fig = comparison_figure(lab,result,depth,limits,overlay,revision,reveal)
-        st.plotly_chart(fig,use_container_width=True,key=f'comparison-{revision}',config=PLOT_CONFIG)
-        st.caption('Arraste em qualquer painel para ampliar: os quatro acompanham o mesmo recorte. Para voltar, use Restaurar zoom dos quatro gráficos ou duplo clique. Ocultar o amarelo não devolve as estimativas retiradas; elas continuam ausentes no painel 04.')
-        st.info('O sinal para revisão mede divergência entre oito previsões. Não é probabilidade de erro nem confiança calibrada. Um limiar menor retira mais estimativas, sem garantir maior precisão.')
-        display_metrics(lab,report,threshold)
-        if st.checkbox('04 · Investigar regiões atípicas na imagem original'):
-            display_alerts(reference,depth,limits,identity)
-        with st.expander('Roteiro para a banca · 45 segundos'):
-            st.write('1. Comece em Maior cobertura: toda a lacuna é preenchida. 2. Troque para Mais revisão: parte fica em aberto. 3. Revele o original guardado. 4. Compare os erros e a cobertura. Explique: o valor está em separar medição, estimativa e revisão; não em prometer superioridade da IA.')
-            st.caption(f'Caso: {well_id}, linha {start}, {count} linhas, {kind}, fração {fraction}, semente {seed}. Modelo {sha}.')
-    else:
-        from geonexo.service import review_lab_result
-        st.subheader('Lacuna natural · final do perfil de ANTILOPE-37')
-        st.write('O WAID publica 360 amostras ausentes nas duas últimas linhas de AMP09 (sentinela −9999). Não foram escondidas pelo GeoNexo. A falta de contexto abaixo do intervalo limita a reconstrução.')
-        threshold = st.slider('Limiar do sinal para revisão',0.,.30,.08,.005)
-        raw = cached_analysis(sha,f'{well_id}-{kind}',start,count,well,model,model_lock)
-        reviewed = review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],
-                                      'uncertainty_score':raw['uncertainty_score']},threshold)
-        cols=st.columns(2)
-        cols[0].metric('Estimativas mantidas',int(np.sum(reviewed['estimated_mask'])))
-        cols[1].metric('Em aberto para revisão',int(np.sum(reviewed['abstained_mask'])))
-        shared = reset_control(f'natural-reset-{identity}', 'Restaurar imagens relacionadas')
-        chart(reference,depth,'Entrada real · lacuna no final',limits,identity=identity,shared_reset=shared)
-        chart(reviewed['reconstruction'],depth,'Reconstrução · lacunas naturais',limits,identity=identity,abstained=reviewed['abstained_mask'],shared_reset=shared)
-        st.caption('Sem original conhecido na lacuna natural, não há MAE ou RMSE verificável. O sinal continua experimental e não calibrado. Trocar o limiar reutiliza as previsões. Fonte: Petrobras WAID / ANTILOPE-37 AMP09, revisão fixada no motor.')
-
-st.divider()
-with st.expander('Evidências, limites e fontes'):
-    st.write('Na validação em ANTILOPE-37, OpenCV teve menor MAE e RMSE. Em BOTOROSA-47, a CNN teve MAE ligeiramente menor e RMSE ligeiramente maior. Não há ganho geral demonstrado, nem associação útil entre divergência e erro comprovada. O próximo treinamento e a calibração cabem ao JV.')
-    st.markdown('[Fonte e licença: Petrobras WAID](https://github.com/petrobras/waid) · [Validação experimental](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/VALIDATION.md)')
-    st.caption('Lacuna = valor ausente. Divergência = discordância entre previsões. Anomalia = desvio acústico local. São sinais diferentes. Protótipo de pesquisa, sem diagnóstico geológico. Execução em CPU e serviços gratuitos.')
+    st.error('Não foi possível concluir esta operação. Os dados de origem não foram alterados.')
+    with st.expander('Detalhes técnicos'):st.code(str(exc))

@@ -1,186 +1,66 @@
-<div align="center">
+# GeoNexo
 
-# 🌍 GeoNexo
+Plataforma de inspeção e controle de qualidade de imagens acústicas de poços, com reconstrução assistida e organização da revisão especializada.
 
-### Reconstruir o invisível. Evidenciar a incerteza. Guiar a decisão.
+[Aplicação pública](https://geonexo.streamlit.app/) · [Motor científico](https://github.com/LuisFelipeRC1/geonexo-backend) · [Validação](VALIDATION.md) · [Decisões](DECISIONS.md)
 
-**Inteligência artificial para leitura assistida de imagens acústicas de poços do pré-sal.**
+## Ambiente de trabalho
 
-**Hack IA++ · Desafio 07 · Equipe Ctrl + IA**
+- **Visão geral:** escopo real da auditoria WAID, recortes disponíveis e inspeções da sessão.
+- **Acervo de poços:** pesquisa e filtro dos cinco poços; arquivos auditados separados dos recortes disponíveis.
+- **Estação de análise:** seleção de intervalo/DEPTH, integridade, camadas, comparação sincronizada em dois ou quatro painéis e reconstrução sob demanda.
+- **Central de revisão:** categorias de ausência, estimativa em aberto e desvio local; localização, observação, decisão e situação por região.
+- **Relatórios:** relatório de inspeção assistida em PDF; fila e matrizes CSV; metadados JSON; matrizes/máscaras NPZ; imagens PNG.
+- **Validação de modelos:** máscaras artificiais, OpenCV/CNN, MAE/RMSE, mapas, percentis, histograma e curva de erro/cobertura.
+- **Configurações e governança:** proveniência, licenças, revisão de artefatos, método e limites científicos.
 
-> **Nem toda lacuna pode ser preenchida. Toda incerteza pode ser mostrada.**
+## Fluxo operacional
 
-[Projeto](#-o-projeto) · [MVP](#-escopo-do-mvp) · [Arquitetura](#-arquitetura) · [Roadmap](#-roadmap-e-issues) · [Equipe](#-equipe)
+Localize um poço no acervo e abra seu intervalo. A estação preserva medições e informa ausência. Quando houver lacunas, execute a reconstrução em CPU e ajuste a política de revisão. Localize regiões na central de revisão, salve observações e exporte os resultados em Relatórios.
 
-</div>
+Notas e até seis snapshots ficam **somente na sessão Streamlit**. Reiniciar ou perder a sessão pode apagar esses registros. Exporte para preservá-los. Não há autenticação, histórico persistente, banco de dados ou permissões corporativas implementados. Decisões manuais não alteram matrizes nem convertem estimativas em medições.
 
----
+## Dados e escopo
 
-## 🎯 O projeto
+Fonte: [Petrobras WAID](https://github.com/petrobras/waid), dados CSV sob CC BY 4.0, revisão `f8926d060cac24cdee37563546db85daf06a2859`. A auditoria dos 62 arquivos AMP dos cinco poços examinou 560.460 linhas e encontrou 360 valores ausentes nas duas últimas linhas de ANTILOPE-37 AMP09. Isso não significa que os arquivos completos estejam carregados ou disponíveis para processamento integral no app.
 
-Imagens acústicas de paredes de poços podem apresentar lacunas e regiões de difícil interpretação. A análise manual de perfis extensos exige que geólogos e petrofísicos distingam falhas de aquisição, dados estimados e possíveis feições geológicas.
+Disponíveis: primeiras 240 × 180 amostras de cada poço e últimas 64 × 180 de ANTILOPE-37 AMP09. A estação abre 32 ou 64 linhas. Não há upload de dados próprios nesta versão. AMP é atenuação acústica em dB conforme o README oficial WAID; DEPTH mantém a unidade publicada, não confirmada no CSV, e o eixo horizontal contém índices, não graus.
 
-A **GeoNexo** é uma proposta de visualizador interativo com IA para **estimar lacunas, comunicar a incerteza e priorizar trechos atípicos para revisão humana**. A ferramenta **não produz diagnósticos geológicos automáticos**.
+## Integridade científica
 
-### Nossa proposta de valor
+O modelo v1 é experimental. A CNN tem campo receptivo 7 × 7, perde textura e pode gerar regiões homogêneas; não demonstrou ganho geral sobre OpenCV. O sinal experimental de divergência não está calibrado nem demonstrou ordenar o erro de forma útil. Cobertura não é precisão. Sem referência verdadeira nas lacunas naturais, o app não calcula MAE/RMSE.
 
-| Reconstruir | Evidenciar a incerteza | Priorizar a revisão |
-|---|---|---|
-| Estimar dados ausentes sem alterar os dados originalmente medidos | Diferenciar dado medido, estimado e não recuperável; permitir abstenção | Destacar intervalos atípicos e navegar até eles sem confundir alerta com diagnóstico |
+Em TATU-22, blocos 18%, seed7, a política 0,08 mantém 126 de 2.105 estimativas, com MAE 2,3234; toda a lacuna tem MAE 1,4344. Esse resultado desfavorável permanece documentado. TATU-22 é treinamento, não avaliação independente. Consulte o [relatório científico do v1](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md). Não são emitidos diagnósticos ou laudos geológicos certificados. Benefícios econômicos e de produtividade são hipóteses ainda não validadas com clientes.
 
-**Usuários principais:** geólogos e petrofísicos. **Potenciais compradores a validar:** operadoras, prestadores de serviços e consultorias do setor de óleo e gás.
+## Arquitetura e execução
 
-## 🚀 Estado do projeto
+Streamlit/Plotly renderizam a interface. O pacote `geonexo-engine`, instalado do backend por commit fixado, é responsável por dados, máscaras, métricas, inferência e detecção. PDF é gerado localmente com ReportLab; não há serviço pago de conversão ou inferência.
 
-> **MVP integrado para a grande final do Hack IA++.** O app Streamlit importa o pacote científico versionado do [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend), executando ingestão, baseline, IA, métricas, incerteza e alertas no mesmo processo em CPU. Não requer API FastAPI hospedada separadamente.
-
-### Execução local
-
-Na raiz deste repositório:
-
-```bash
+```powershell
 python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-O app baixa as amostras WAID de uma revisão fixada e os pesos/metadata/métricas do Model Repo público `LuisFelipeRC/geonexo-models`. O `huggingface_hub` mantém arquivos em cache; o Streamlit mantém catálogo/modelo em cache de recursos. A revisão `main` é verificada a cada 30 minutos e a barra lateral tem um botão para verificar uma atualização na hora. Para um modelo privado, configure `HF_TOKEN` em Streamlit Secrets.
-
-No Community Cloud, `.streamlit/config.toml` desativa o file watcher, que não é necessário entre deploys e pode falhar ao inspecionar `torch.classes`. `pyarrow<25` acompanha o ajuste aplicado pelo Cloud para evitar a versão com falha conhecida em Python 3.14.
-
-O bundle atual está publicado em `LuisFelipeRC/geonexo-models`. A entrada padrão é a Demonstração guiada, com lacuna artificial, duas políticas de revisão e original revelável. Veja o [roteiro e medidas de desempenho](DEMO.md).
-
-### Comparar e voltar ao recorte completo
-
-A demonstração abre em **Maior cobertura**. Os quatro painéis mostram original revelável, entrada incompleta, previsão bruta e resultado após revisão, com zoom sincronizado e escala comum. Use **Restaurar zoom dos quatro gráficos** para voltar; cada gráfico individual também tem **Restaurar imagem completa**.
-
-As métricas mostram erro junto com cobertura e comparam CNN/OpenCV nos mesmos pixels. Histograma, curva de cobertura e mapas extras são abertos sob demanda. Zero cobertura significa métrica não aplicável. Alertas podem ser localizados na imagem original com contorno e contexto.
-
-O app baixa apenas o poço escolhido. Exploração, alertas e imagens sem lacunas não carregam os pesos. Veja [validação técnica e visual](VALIDATION.md), [decisões](DECISIONS.md) e [roteiro para a banca](DEMO.md). TATU-22 é treinamento do modelo v1; o caso não demonstra generalização ou superioridade.
-
-O foco é uma experiência **funcional, interativa, publicada e acessível sem login**, na qual jurados possam experimentar o sistema.
-
-## 🧪 Escopo do MVP
-
-1. **Carregamento e visualização:** exemplos de poços e imagens acústicas reais, exibidas por profundidade × azimute; upload opcional.
-2. **Reconstrução assistida por IA:** geração/seleção de máscaras de lacunas, inferência de modelo treinado e baseline tradicional; preservar dados medidos.
-3. **Incerteza e abstenção:** mapa de incerteza do modelo, limiar ajustável e áreas declaradas sem informação suficiente.
-4. **Anomalias:** sinalização de regiões atípicas e fila de intervalos clicáveis para revisão especializada.
-5. **GeoNexo Lab:** ocultar trechos conhecidos, reconstruí-los e comparar estimativa com a referência real.
-6. **Validação:** MAE/RMSE/SSIM nas áreas ocultadas, comparação com baseline, inspeção de falhas e documentação das limitações.
-7. **Deploy:** endereço público testado em navegação anônima, com casos de demonstração preparados.
-
-**Fora do MVP:** interpretação geológica conclusiva, laudos automáticos, integração com outros sensores, autenticação, cobrança e sistema corporativo completo.
-
-## 🗃️ Dados e referências
-
-Fonte de dados: [Petrobras — WAID (Wellbore Acoustic Image Database)](https://github.com/petrobras/waid), baixada diretamente de uma revisão fixada pelo runtime científico do backend. Veja [atribuição/licença e revisão](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/DATA.md), [resultados experimentais](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/VALIDATION.md) e [Model Card](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/MODEL_CARD.md).
-
-Referência de visualização: [ImageLogViewer](https://github.com/Rodrigo-P/ImageLogViewer).
-
-Antes de incorporar dados, pesos ou código de terceiros, confirmar estrutura, licença, atribuição, formato e possibilidade de redistribuição. Não colocar arquivos pesados no Git sem necessidade; preferir scripts de obtenção e amostras autorizadas.
-
-**Regras de integridade dos dados:**
-- Preservar os pixels/amostras originalmente medidos.
-- Separar lacunas naturais das máscaras artificiais usadas nos testes.
-- Registrar procedência, pré-processamento e versões.
-- Evitar vazamento entre treino, validação e teste; quando possível, separar por poço.
-- Não apresentar simulações, métricas fictícias ou scores arbitrários como resultados de modelos reais.
-
-## 🏗️ Arquitetura
-
-Interface: **Python + Streamlit + Plotly**. Runtime científico único: **NumPy + OpenCV + PyTorch CPU**, importado como pacote do repositório backend. O FastAPI permanece disponível para integração local, mas não é necessário ao app publicado. Treinamento ocorre fora do runtime e os artefatos são versionados no Hugging Face.
-
-```text
-Dados acústicos (WAID)
-          │
-          ▼
-Leitura → limpeza → matriz profundidade × azimute → máscara de lacunas
-                                                       │
-                                                       ▼
-                                      baseline + modelo de IA
-                                                       │
-                             ┌─────────────────────────┼───────────────────┐
-                             ▼                         ▼                   ▼
-                        reconstrução               incerteza          anomalias
-                             └─────────────────────────┼───────────────────┘
-                                                       ▼
-                                      GeoNexo (visualizador interativo)
-                                                       │
-                                                       ▼
-                                          revisão por especialista
+```powershell
+docker build -t geonexo-frontend:local .
+docker run -d --name geonexo-frontend-local -p 127.0.0.1:8501:8501 geonexo-frontend:local
 ```
 
-**Arquitetura em dois repositórios:** processamento científico fica em [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend); o Streamlit importa esse pacote e reúne UI + execução CPU no app publicado.
+Streamlit Community Cloud: repositório LuisFelipeRC1/geonexo-frontend, branch main, arquivo app.py. Pesos públicos em `LuisFelipeRC/geonexo-models`; revisão efetiva é capturada como SHA imutável. Configure `GEONEXO_MODEL_REVISION` ou use Configurações e governança para verificar nova revisão. Arquiteturas novas exigem carregador compatível no motor. Snapshots existentes preservam o modelo usado em cada análise. Há somente um bundle compatível documentado, portanto não há comparação numérica fictícia entre versões.
 
-## 🧰 Organização atual
+Carregamento por poço; pesos apenas quando necessários; inferências em cache por revisão/recorte/máscara; contraste, zoom e política não repetem a rede. Modelo e caches de resultados expiram em 30 minutos; cache limitado a oito resultados por função. Orçamento R$ 0,00. Não é necessário hospedar uma API separada.
 
-```text
-geonexo-frontend/
-├── app.py                 # UI Streamlit + chamada do runtime científico
-├── geonexo_frontend.py    # configuração do Model Hub e ingestão/cache WAID
-├── tests/                 # testes de configuração e cache de catálogo
-├── docs/                  # método, dados e demonstração
-└── requirements.txt       # runtime CPU e pacote científico do backend
+## Verificação
+
+```powershell
+python -m pytest -q
+python validate_app.py
 ```
 
-> O processamento de dados, inferência e métricas são implementados apenas no [geonexo-backend](https://github.com/LuisFelipeRC1/geonexo-backend), instalado como dependência Git com versão fixada. O frontend não replica esses algoritmos.
+A base de 38 testes foi preservada. A evolução inclui testes de integridade, exportações, notas, dados medidos e comparação sincronizada. O script integrado usa dados/artefato reais e percorre todos os módulos. Veja [VALIDATION.md](VALIDATION.md) para distinguir testes locais, navegador e publicação.
 
-## ✅ Critérios de aceite da grande final
+## Limitações e licença
 
-- [ ] Link público acessível sem login, testado fora do ambiente de desenvolvimento (bundle pronto; aguarda clique Deploy e validação pública; veja `PENDENCIAS_USUARIO.md`).
-- [x] Exemplo real WAID e navegação por intervalo no runtime Python.
-- [x] Reconstrução executada por modelo treinado, preservação de pixels medidos verificada localmente.
-- [x] Comparação visual de original, reconstrução e incerteza.
-- [x] Regiões atípicas apresentadas como **alertas para revisão**, sem diagnósticos.
-- [x] GeoNexo Lab envia máscaras ao runtime compartilhado e apresenta métricas calculadas pelo backend.
-- [x] UI apresenta score de incerteza e abstenção do backend; a incerteza ainda não é calibrada.
-- [x] Dados, métricas, limitações, licença e origem documentados nos dois repositórios.
+P2 ainda não implementado: dados próprios, lotes, histórico persistente, autenticação real, integração empresarial e implantação privada. Não enviar dados industriais privados ao app público. A licença do código GeoNexo ainda precisa ser definida pela equipe antes de distribuição comercial. Licenças dos dados, modelos e bibliotecas são independentes. [Pendências humanas](PENDENCIAS_USUARIO.md).
 
-## 🗺️ Roadmap e issues
-
-A execução é organizada em prioridades:
-
-- **P0 — essenciais:** dados, visualização, IA real, incerteza, anomalias, interface interativa e deploy.
-- **P1 — diferenciais competitivos:** laboratório de validação, métricas, explicações metodológicas e UX avançada.
-- **P2 — opcionais:** exportação e melhorias secundárias.
-
-Acompanhe as tarefas em **[Issues](https://github.com/LuisFelipeRC1/geonexo-frontend/issues)**. Cada issue inclui critérios de aceite verificáveis para implementação pelo Codex.
-
-## 👥 Equipe — Ctrl + IA
-
-| Integrante | Foco |
-|---|---|
-| Luis Felipe Ramalho | Dados e validação |
-| Vinicius Jesus | IA e reconstrução |
-| João Victor | IA e reconstrução, incerteza e anomalias |
-| João Pedro | Produto e negócios |
-
-As issues são tarefas técnicas; responsáveis no GitHub poderão ser atribuídos quando seus nomes de usuário forem confirmados.
-
-## ⚖️ Limitações e responsabilidade
-
-GeoNexo é um **protótipo de pesquisa e demonstração**, não uma ferramenta certificada para decisões operacionais. Reconstruções são estimativas, mapas de incerteza dependem de calibração e detecção de anomalias não equivale à identificação segura de estruturas geológicas. Qualquer uso real deve passar por validação adicional e revisão de especialistas.
-
-## 📜 Licenciamento
-
-**Licença do código deste repositório: a definir pela equipe.** Licenças de datasets, modelos e dependências externos devem ser respeitadas separadamente; nenhuma licença de terceiros é automaticamente transferida ao código GeoNexo.
-
----
-
-<div align="center">
-
-**GeoNexo · Equipe Ctrl + IA · Hack IA++**
-
-*Nem toda lacuna pode ser preenchida. Toda incerteza pode ser mostrada.*
-
-</div>
-
-## Exemplo natural auditado — 2026-12-01
-
-Em **IA e incerteza**, ative **Ver lacuna natural · ANTILOPE-37**. A auditoria integral dos 62 arquivos AMP (560.460 linhas) encontrou somente 360 células ausentes: as duas últimas linhas de AMP09. O motor carrega as últimas 64 linhas em cache, sem inventar máscara. Trata-se de lacuna terminal, sem contexto abaixo e sem referência verdadeira: MAE/RMSE não são exibidos. A documentação e o relatório por arquivo estão no backend em `docs/WAID_MISSING_AUDIT.json`.
-
-O backend compatível é `972a05d33da98ad6a9e0631dd3f17a172573472e`, com 23 testes aprovados. AppTest real validou o carregamento e mudança de limiar, inclusive 360 retirados em limiar zero. Suite integrada final: 43,24 s, interação de política em cache 0,371 s nesta máquina; sem novo treinamento.
-
-### Relatório científico para João Victor
-
-[README com auditoria da curva, textura, métricas e reprodução](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md). O v1 permanece preservado; os resultados desfavoráveis estão documentados. Gráficos avançados ficam em uma seção técnica expansível.
+Inspeções anotadas não são descartadas automaticamente pelo limite de seis snapshots. Exporte e use Gerenciar memória da sessão em Relatórios quando necessário. A proteção não substitui persistência: encerrar a sessão ainda pode perder dados.

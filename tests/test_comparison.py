@@ -1,6 +1,6 @@
 import numpy as np
 
-from geonexo_comparison import comparison_figure, retained_metrics, image_figure
+from geonexo_comparison import comparison_figure, retained_metrics, image_figure, paired_figure
 
 
 def sample():
@@ -100,3 +100,12 @@ def test_alert_numbers_match_queue_order():
     assert list(markers.text)==['1','2']
     assert list(markers.x)==[2,1] and list(markers.y)==[11,12]
     assert fig.layout.xaxis.showgrid is False
+
+
+def test_operational_pair_links_axes_and_preserves_missing_reviewed_values():
+    lab, reviewed = sample()
+    fig=paired_figure(lab['reference'],reviewed['reconstruction'],[10,11,12],(0,11),abstained=reviewed['abstained_mask'])
+    assert fig.layout.xaxis2.matches=='x' and fig.layout.yaxis2.matches=='y'
+    traces=[t for t in fig.data if t.type=='heatmap' and t.coloraxis=='coloraxis']
+    assert len(traces)==2 and np.isnan(traces[1].z[1,2])
+    assert fig.layout.coloraxis.cmin==0 and fig.layout.coloraxis.cmax==11

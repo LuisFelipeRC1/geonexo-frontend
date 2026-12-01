@@ -1,8 +1,7 @@
 {
   "model_sha": "c18d1a24d48373c64ee9c64f471e9a3510178787",
-  "seconds": 16.51,
-  "cached_policy_seconds": 0.421,
-  "lab_inferences_before_changing_interval": 1,
+  "seconds": 15.06,
+  "natural_inferences_with_policy_and_contrast_changes": 1,
   "experiments": [
     {
       "well": "tatu22",
