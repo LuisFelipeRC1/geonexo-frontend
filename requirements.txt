@@ -8,3 +8,4 @@ geonexo-engine @ git+https://github.com/LuisFelipeRC1/geonexo-backend.git@7e699b
 reportlab==5.1.0
 Pillow==11.3.0
 pypdf==7.1.0
+openai>=1.60,<3

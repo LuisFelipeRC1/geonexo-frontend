@@ -33,7 +33,7 @@ def image_png(snapshot,key='reconstruction',overlay=False):
     buffer=io.BytesIO();canvas.save(buffer,format='PNG');return buffer.getvalue()
 
 
-def report_pdf(snapshot,notes):
+def report_pdf(snapshot,notes,copilot=None):
     import reportlab
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_LEFT
@@ -77,6 +77,9 @@ def report_pdf(snapshot,notes):
         story.extend([p(title,'Heading2'),PDFImage(io.BytesIO(image_png(snapshot,key,overlay)),width=174*mm,height=65.25*mm)])
     story.append(p('Cores: AMP em dB, escala compartilhada. Fundo escuro: sem valor. Âmbar: estimativa retirada para revisão. Profundidade na unidade publicada; horizontal em índices, não graus.'))
     story.append(p('Limitações metodológicas','Heading2'));story.append(p(snapshot['limitations']))
+    if copilot and copilot.get('text'):
+        story.extend([p('Parecer assistido revisado','Heading2'),p('Origem: '+copilot.get('origin','Não informada')),
+                      p(copilot['text']),p('Texto selecionado pelo especialista; não constitui diagnóstico geológico.')])
     story.extend([PageBreak(),p('Regiões e decisões de revisão','Heading1'),p('Persistência limitada à sessão. Uma decisão manual não altera medições nem converte estimativas em dados verdadeiros.')])
     if not snapshot['candidates']:story.append(p('Nenhuma região candidata foi identificada pelo critério atual.'))
     for item in snapshot['candidates']:
