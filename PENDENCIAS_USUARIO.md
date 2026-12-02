@@ -1,6 +1,6 @@
 # Intervenções humanas indispensáveis
 
-O Hugging Face público, o Streamlit e `GEMINI_API_KEY` já estão configurados. Uma resposta real do Gemini foi observada no aplicativo público em 2026-12-02. Nenhuma nova chave, serviço pago ou ação de deploy é exigida para usar a versão atual.
+O Streamlit público permanece no v1. A integração premium/v2 está isolada para validação local e não requer serviço pago.
 
-- **Distribuição comercial:** a equipe deve definir a licença do código GeoNexo e confirmar os direitos de distribuição. A licença CC BY 4.0 dos dados WAID não substitui essa decisão. Não impede o uso e a validação da versão atual.
-- **Modelo futuro:** João Victor precisa entregar um bundle compatível e sua avaliação científica antes de substituir o v1. Encaminhe a ele o [relatório técnico](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md). A evolução depende de arquitetura, pré-processamento, licenças, split e calibração; o v1 segue funcional.
+- **Direitos dos artefatos v2:** confirmar expressamente os direitos de distribuição dos pesos, metadados e métricas **antes de qualquer upload** ao Hugging Face. O novo token fine-grained já está ativo e declara escrita somente em `LuisFelipeRC/geonexo-models`; isso não substitui a confirmação dos direitos. A licença comercial do código GeoNexo será decidida posteriormente pela equipe.
+- **Ativação:** validar visual e funcionalmente o Docker integrado, decidir se a prévia cilíndrica deve virar um seletor 2D/3D e autorizar separadamente o merge dos PRs e o deploy público. Nenhuma mudança na `main` ou no Streamlit público será feita antes disso.

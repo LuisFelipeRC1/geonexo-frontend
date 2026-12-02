@@ -9,27 +9,33 @@ from plotly.colors import sample_colorscale
 from ui_common import category_label
 
 
-def image_png(snapshot,key='reconstruction',overlay=False):
+def image_png(snapshot,key='reconstruction',overlay=False,*,preserve_aspect=False):
     matrix=np.asarray(snapshot[key],float);finite=np.isfinite(matrix)
     low,high=snapshot['limits']
     colors=sample_colorscale(snapshot.get('colorscale','Viridis'),np.linspace(0,1,256))
     palette=np.array([[int(float(c)) for c in color[4:-1].split(',')] for color in colors],dtype=np.uint8)
     normalized=np.clip((np.nan_to_num(matrix,nan=low)-low)/max(high-low,1e-9),0,1)
     pixels=palette[(normalized*255).astype(int)];pixels[~finite]=[37,59,55]
+    if overlay and snapshot.get('high_risk_mask') is not None:
+        pixels[np.asarray(snapshot['high_risk_mask'],bool)]=[215,103,62]
     if overlay:pixels[snapshot['abstained_mask']]=[229,173,80]
-    plot=Image.fromarray(pixels).resize((800,280),Image.Resampling.NEAREST)
-    canvas=Image.new('RGB',(960,360),'white');canvas.paste(plot,(80,30));draw=ImageDraw.Draw(canvas)
+    plot_height=max(1,round(800*matrix.shape[0]/matrix.shape[1])) if preserve_aspect else 280
+    canvas_height=plot_height+80 if preserve_aspect else 360
+    plot=Image.fromarray(pixels).resize((800,plot_height),Image.Resampling.NEAREST)
+    canvas=Image.new('RGB',(960,canvas_height),'white');canvas.paste(plot,(80,30));draw=ImageDraw.Draw(canvas)
     font=ImageFont.load_default(size=16)
+    plot_bottom=30+plot_height
     draw.text((10,30),f"{snapshot['depth'][0]:.3f}",fill='#18352E',font=font)
-    draw.text((10,285),f"{snapshot['depth'][-1]:.3f}",fill='#18352E',font=font)
-    draw.text((80,318),'0',fill='#18352E',font=font);draw.text((840,318),str(matrix.shape[1]-1),fill='#18352E',font=font)
-    draw.text((300,338),'Parede do poço - índice de amostra',fill='#18352E',font=font)
+    draw.text((10,plot_bottom-25),f"{snapshot['depth'][-1]:.3f}",fill='#18352E',font=font)
+    draw.text((80,plot_bottom+8),'0',fill='#18352E',font=font)
+    draw.text((840,plot_bottom+8),str(matrix.shape[1]-1),fill='#18352E',font=font)
+    draw.text((300,canvas_height-22),'Parede do poço - índice de amostra',fill='#18352E',font=font)
     for i in range(256):
-        yy=30+int(i*280/256)
+        yy=30+int(i*plot_height/256)
         draw.rectangle((905,yy,920,yy+2),fill=tuple(palette[255-i]))
     draw.text((895,8),f'{high:.2f}',fill='#18352E',font=font)
-    draw.text((895,314),f'{low:.2f}',fill='#18352E',font=font)
-    draw.text((895,337),snapshot.get('value_unit','dB'),fill='#18352E',font=font)
+    draw.text((895,canvas_height-46),f'{low:.2f}',fill='#18352E',font=font)
+    draw.text((895,canvas_height-23),snapshot.get('value_unit','dB'),fill='#18352E',font=font)
     buffer=io.BytesIO();canvas.save(buffer,format='PNG');return buffer.getvalue()
 
 
@@ -74,7 +80,8 @@ def report_pdf(snapshot,notes,copilot=None):
     experimental=snapshot.get('experimental_metrics')
     if experimental:
         story.append(p('Validação experimental · referência artificial','Heading2'))
-        for key,name in [('baseline','OpenCV'),('model','CNN v1')]:
+        model_name='U-Net v2' if model.get('model_id')=='geonexo-unet-v2' else 'CNN v1'
+        for key,name in [('baseline','OpenCV'),('interpolation','Interpolação bidirecional'),('model',model_name)]:
             scores=experimental.get(key)
             if scores:
                 story.append(p(f"{name}: MAE {scores['mae']:.4f}; RMSE {scores['rmse']:.4f} {snapshot.get('value_unit','dB')}; pixels {scores.get('pixels','não informado')}"))
@@ -85,7 +92,7 @@ def report_pdf(snapshot,notes,copilot=None):
     if snapshot['reconstruction_performed']:panels.append(('reconstruction','Saída após política de revisão',True))
     for key,title,overlay in panels:
         story.extend([p(title,'Heading2'),PDFImage(io.BytesIO(image_png(snapshot,key,overlay)),width=174*mm,height=65.25*mm)])
-    story.append(p('Cores: AMP em '+snapshot.get('value_unit','dB')+', escala compartilhada. Fundo escuro: sem valor. Âmbar: estimativa retirada para revisão. Profundidade na unidade da fonte; horizontal em índices, não graus.'))
+    story.append(p('Cores: AMP em '+snapshot.get('value_unit','dB')+', escala compartilhada. Fundo escuro: sem valor. Laranja: estimativa de risco alto mantida (v2). Âmbar: estimativa retirada para revisão. Profundidade na unidade da fonte; horizontal em índices, não graus.'))
     story.append(p('Limitações metodológicas','Heading2'));story.append(p(snapshot['limitations']))
     if copilot and copilot.get('text'):
         story.extend([p('Parecer assistido revisado','Heading2'),p('Origem: '+copilot.get('origin','Não informada')),

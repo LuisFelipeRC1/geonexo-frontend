@@ -61,6 +61,12 @@ def _source_options(wid):
     return list(_imports()[wid]['files'])
 
 
+def _interval_counts(total):
+    counts=[count for count in (32,64,240) if count<=total]
+    if total<=240 and total not in counts:counts.append(total)
+    return sorted(set(counts)) or [total]
+
+
 def _well_label(wid):
     return WELLS[wid][0] if wid in WELLS else _imports().get(wid,{}).get('name',wid)+' · Importado'
 
@@ -156,17 +162,22 @@ def toolbar():
     with st.expander('Parâmetros avançados · intervalo, máscara e modelo'):
         a,b,c,d=st.columns(4)
         with a:
-            counts=[x for x in (32,64) if x<=total] or [total]
+            counts=_interval_counts(total)
             if st.session_state.get('mvp_count') not in [None,*counts]:st.session_state.pop('mvp_count',None)
-            count=st.selectbox('Quantidade de linhas',counts,index=len(counts)-1,key='mvp_count')
+            count=st.selectbox('Quantidade de linhas',counts,index=counts.index(64) if 64 in counts else len(counts)-1,key='mvp_count')
         starts={'Início':0,'Centro':max(0,(total-count)//2),'Final':total-count}
         with b:interval=st.selectbox('Intervalo analisado',list(starts)+['Personalizado'],key='mvp_interval')
-        with c:start=st.number_input('Primeira linha local',0,total-count,starts[interval],key='mvp_start') if interval=='Personalizado' else starts[interval]
+        with c:
+            if interval=='Personalizado':
+                custom_start=min(max(int(st.session_state.get('mvp_start',starts['Início'])),0),total-count)
+                if st.session_state.get('mvp_start')!=custom_start:st.session_state['mvp_start']=custom_start
+                start=st.number_input('Primeira linha local',0,total-count,custom_start,key='mvp_start')
+            else:start=starts[interval]
         with d:kind=st.selectbox('Formato da máscara',list(MASKS),format_func=MASKS.get,key='mvp_mask')
         a,b,c=st.columns(3)
         with a:fraction=st.slider('Fração solicitada (%)',5,40,18,key='mvp_fraction')/100
         with b:seed=st.number_input('Semente',0,10000,7,key='mvp_seed')
-        with c:st.caption('Bundle CNN v1 em CPU · versão '+model_config()[1])
+        with c:st.caption('Modelo '+model_config()[3]+' em CPU · revisão '+model_config()[1])
         if wid not in WELLS and st.button('Remover arquivo importado'):
             st.session_state['mvp_pending_remove']=(wid,source)
             st.rerun()
@@ -177,7 +188,8 @@ def toolbar():
         st.stop()
     limits=(tuple(np.percentile(finite,[2,98])) if contrast=='P2–P98' else (float(finite.min()),float(finite.max())))
     signature={'well':wid,'source':source,'source_hash':source if wid not in WELLS else None,
-               'start':start,'count':count,'mode':mode,'mask':kind,'fraction':fraction,'seed':int(seed),'model':model_config()[1]}
+               'start':start,'count':count,'mode':mode,'mask':kind,'fraction':fraction,'seed':int(seed),'model':model_config()[1],
+               'model_file':model_config()[3]}
     key=hashlib.sha256(json.dumps(signature,sort_keys=True).encode()).hexdigest()[:16]
     st.session_state.setdefault('mvp_context_sources',{})[key]=(wid,source)
     source_label='WAID · CC BY 4.0' if wid in WELLS else 'Arquivo importado nesta sessão'
@@ -194,18 +206,27 @@ def _run_analysis(ctx):
             model,meta,sha,lock=active_model()
             well=ctx['well'];start=ctx['start'];count=ctx['count']
             if ctx['mode']=='Lacuna simulada':
-                if ctx['wid'] in WELLS:lab=cached_lab(sha,ctx['wid']+str(ctx['source']=='AMP09'),start,count,ctx['kind'],ctx['fraction'],ctx['seed'],well,model,lock)
+                if ctx['wid'] in WELLS:lab=cached_lab(sha,model_config()[3],ctx['wid']+str(ctx['source']=='AMP09'),start,count,ctx['kind'],ctx['fraction'],ctx['seed'],well,model,lock)
                 else:
                     from geonexo.service import evaluate_interval
                     with lock:lab=evaluate_interval(well,model,ctx['depth'],ctx['values'],start,ctx['kind'],ctx['fraction'],ctx['seed'])
-                result={'lab':lab,'raw':{'reconstruction':lab['model'],'uncertainty_score':lab['uncertainty_score']},'input':lab['masked']}
+                result={'lab':lab,'raw':{'reconstruction':lab['model'],'uncertainty_score':lab['uncertainty_score'],
+                    'risk_db':lab.get('risk_db'),'high_risk_threshold':lab.get('high_risk_threshold')},'input':lab['masked']}
             else:
-                if ctx['wid'] in WELLS:raw=cached_raw(sha,ctx['wid'],ctx['source']=='AMP09',start,count,well,model,lock)
+                if ctx['wid'] in WELLS:raw=cached_raw(sha,model_config()[3],ctx['wid'],ctx['source']=='AMP09',start,count,well,model,lock)
                 else:
                     from geonexo.service import analyze_interval
                     with lock:raw=analyze_interval(well,model,ctx['depth'],ctx['values'],start,1e9,ctx['seed'])
+                raw=dict(raw)
+                if meta.get('model_id')=='geonexo-unet-v2':
+                    raw['high_risk_threshold']=meta['policy']['high_risk_threshold']
                 result={'lab':None,'raw':raw,'input':raw['original']}
-            result['model']={'version':meta.get('artifact_version','CNN v1'),'sha':sha,'repo':model_config()[0]}
+            result['model']={'version':meta.get('artifact_version','CNN v1'),'model_id':meta.get('model_id','geonexo-cnn-v1'),
+                             'sha':sha,'repo':model_config()[0],'weights_filename':model_config()[3],
+                             'recommended_thresholds':meta.get('policy',{}).get('presets',{}),
+                             'limitations':meta.get('limitations')}
+            if meta.get('model_id')=='geonexo-unet-v2':
+                st.session_state['mvp_threshold']=meta['policy']['presets']['equilibrio']
             st.session_state.setdefault('mvp_results',{})[ctx['key']]=result
             while len(st.session_state['mvp_results'])>4:st.session_state['mvp_results'].pop(next(iter(st.session_state['mvp_results'])))
             return result
@@ -221,7 +242,9 @@ def _current(ctx):
     if saved:
         raw=saved['raw']
         if saved['lab']:reviewed=review_lab_result(saved['lab'],threshold)
-        else:reviewed=review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],'uncertainty_score':raw['uncertainty_score']},threshold)
+        else:reviewed=review_lab_result({'masked':raw['original'],'model':raw['reconstruction'],
+              'uncertainty_score':raw['uncertainty_score'],
+              **({'high_risk_threshold':raw['high_risk_threshold']} if raw.get('high_risk_threshold') is not None else {})},threshold)
         original=saved['input'];model=saved['model']
     else:raw=reviewed=model=None;original=ctx['values']
     params={'mode':ctx['mode'],'mask':ctx['kind'] if ctx['mode']=='Lacuna simulada' else None,
@@ -230,6 +253,7 @@ def _current(ctx):
     snapshot=create_snapshot(ctx['well'],original,ctx['depth'],ctx['start'],ctx['file'],raw,reviewed,model,params,ctx['limits'])
     if saved and saved['lab']:
         snapshot['experimental_metrics']=saved['lab']['metrics']
+        snapshot['interpolation_metrics']=saved['lab']['metrics'].get('interpolation')
         snapshot['reference']=np.asarray(saved['lab']['reference'],float).copy()
         for candidate in snapshot['candidates']:
             if candidate['category']=='missing':
@@ -261,7 +285,8 @@ def reconstruction(ctx,snapshot,saved):
         fig=method_comparison_figure(lab,ctx['depth'],ctx['limits'],ctx['key']+'-'+str(st.session_state.get('mvp_zoom_rev',0)),unit=unit)
         st.plotly_chart(fig,use_container_width=True,config=PLOT_CONFIG)
         a,b=st.columns(2)
-        for col,name,key in [(a,'OpenCV','baseline'),(b,'CNN v1','model')]:
+        model_name='U-Net v2' if saved and saved['model'].get('model_id')=='geonexo-unet-v2' else 'CNN v1'
+        for col,name,key in [(a,'OpenCV','baseline'),(b,model_name,'model')]:
             scores=lab['metrics'][key]
             suffix=' dB' if ctx['well'].value_unit=='dB' else ' · unidade não informada'
             col.metric(name+' · MAE / RMSE',f"{scores['mae']:.4f} / {scores['rmse']:.4f}{suffix}" if scores else 'Não aplicável')
@@ -293,27 +318,32 @@ def uncertainty(ctx,snapshot,saved,reviewed):
     if not saved:
         st.info('Execute primeiro a reconstrução ou experimento na primeira aba.' if ctx['mode']!='Imagem original' else 'Imagem completa: a política de abstenção não se aplica.')
         return
-    policy=st.radio('Política de revisão',['Maior cobertura','Mais revisão','Limiar manual'],horizontal=True,key='mvp_policy')
+    presets=(saved['model'].get('recommended_thresholds') or {}) if saved else {}
+    choices=['Maior cobertura','Equilíbrio','Mais revisão','Limiar manual'] if presets else ['Maior cobertura','Mais revisão','Limiar manual']
+    policy=st.radio('Política de revisão',choices,horizontal=True,key='mvp_policy')
     with st.expander('Limiar experimental'):
         manual=st.slider('Limiar do sinal para revisão',0.,.30,.08,.005,key='mvp_manual')
-    threshold={'Maior cobertura':.20,'Mais revisão':.08}.get(policy,manual)
+    threshold=({'Maior cobertura':presets['maior_cobertura'],'Equilíbrio':presets['equilibrio'],
+                'Mais revisão':presets['mais_revisao']} if presets else {'Maior cobertura':.20,'Mais revisão':.08}).get(policy,manual)
     if threshold!=st.session_state.get('mvp_threshold',.2):
         st.session_state['mvp_threshold']=threshold;st.rerun()
     stats=snapshot['integrity'];a,b,c=st.columns(3)
     a.metric('Estimativas mantidas',f"{stats['accepted']:,}");b.metric('Em aberto',f"{stats['open']:,}");c.metric('Cobertura',f"{stats['coverage_gap_percent']:.1f}%" if stats['coverage_gap_percent'] is not None else 'N/A')
     st.progress(stats['coverage_gap_percent']/100 if stats['coverage_gap_percent'] is not None else 0)
-    st.caption('Verde: mantidas · âmbar: em aberto. Cobertura não é precisão; divergência é sinal experimental não calibrado.')
+    st.caption('Verde: mantidas · âmbar: em aberto. Cobertura não é precisão. '+
+               ('O sinal v2 é risk_db / 10; risk_db estima erro absoluto em dB e não é probabilidade.' if presets else
+                'O sinal v1 é divergência experimental não calibrada.'))
     a,b=st.columns(2)
     with a:_figure(snapshot['raw'],ctx,'Previsão bruta')
     with b:_figure(snapshot['reconstruction'],ctx,'Saída após revisão',abstained=snapshot['abstained_mask'])
     signal=np.where(~np.isfinite(snapshot['original']),snapshot['signal'],np.nan)
     a,b=st.columns(2)
-    with a:_figure(signal,ctx,'Divergência entre previsões','Sinal relativo')
+    with a:_figure(signal,ctx,'Risco estimado / 10' if presets else 'Divergência entre previsões','Sinal relativo')
     with b:
         if saved['lab']:
             from geonexo.lab_metrics import error_maps
             error=error_maps(saved['lab'])['model']
-            _figure(error,ctx,'Erro observado · CNN','Erro · dB' if ctx['well'].value_unit=='dB' else 'Erro · unidade não informada')
+            _figure(error,ctx,'Erro observado · '+('U-Net v2' if presets else 'CNN v1'),'Erro · dB' if ctx['well'].value_unit=='dB' else 'Erro · unidade não informada')
         else:
             _figure(np.where(~np.isfinite(ctx['values']),1.,np.nan),ctx,'Localização da lacuna','Máscara · 1 = ausência')
     if saved['lab']:
@@ -404,7 +434,9 @@ def report_dialog(snapshot,ctx):
     notes=st.session_state.setdefault('mvp_notes',{}).get(ctx['key'],{})
     selected=st.session_state.get('mvp_report_selection_'+snapshot['analysis_id'])
     st.subheader('Relatório de inspeção')
-    st.button('Fechar relatório',on_click=lambda:st.session_state.update(mvp_report_open=False))
+    if st.button('Fechar relatório'):
+        st.session_state['mvp_report_open']=False
+        st.rerun()
     st.write(f"{snapshot['well_name']} · {snapshot['source_file']} · DEPTH {snapshot['depth'][0]:.5f}–{snapshot['depth'][-1]:.5f}")
     include=st.checkbox('Incluir síntese do Copilot',value=bool(selected))
     opinion=None

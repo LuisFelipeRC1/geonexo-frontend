@@ -38,6 +38,7 @@ def test_exports_roundtrip_preserve_states_values_and_identity():
     assert 'original' not in meta
     assert image_png(snap).startswith(b'\x89PNG')
     assert Image.open(io.BytesIO(image_png(snap))).size==(960,360)
+    assert Image.open(io.BytesIO(image_png(snap,preserve_aspect=True))).size==(960,720)
     np.testing.assert_array_equal(snap['original'],before)
 
 
@@ -73,6 +74,8 @@ def test_unprocessed_report_identifies_inspection_and_does_not_duplicate_image()
     well=WellImage('tatu22','TATU-22',depth,original,tuple(map(str,range(20))))
     snap=create_snapshot(well,original,depth,0,'tatu22_AMP00.csv',limits=(0.,2.))
     assert json.loads(metadata_json(snap,{}))['reconstruction_performed'] is False
+    assert 'Nenhuma inferência de modelo foi executada' in snap['limitations']
+    assert 'Modelo experimental v1' not in snap['limitations']
     reader=PdfReader(io.BytesIO(report_pdf(snap,{})))
     text=' '.join(p.extract_text() for p in reader.pages)
     assert 'Inspeção sem reconstrução' in text

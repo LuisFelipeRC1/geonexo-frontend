@@ -5,6 +5,8 @@ __pycache__
 .pytest_cache
 .venv
 .env
+.env.local
+frontend_premium/node_modules
 .streamlit/secrets.toml
 output/
 tmp/
