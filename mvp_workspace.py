@@ -61,6 +61,12 @@ def _source_options(wid):
     return list(_imports()[wid]['files'])
 
 
+def _interval_counts(total):
+    counts=[count for count in (32,64,240) if count<=total]
+    if total<=240 and total not in counts:counts.append(total)
+    return sorted(set(counts)) or [total]
+
+
 def _well_label(wid):
     return WELLS[wid][0] if wid in WELLS else _imports().get(wid,{}).get('name',wid)+' · Importado'
 
@@ -156,12 +162,17 @@ def toolbar():
     with st.expander('Parâmetros avançados · intervalo, máscara e modelo'):
         a,b,c,d=st.columns(4)
         with a:
-            counts=[x for x in (32,64) if x<=total] or [total]
+            counts=_interval_counts(total)
             if st.session_state.get('mvp_count') not in [None,*counts]:st.session_state.pop('mvp_count',None)
-            count=st.selectbox('Quantidade de linhas',counts,index=len(counts)-1,key='mvp_count')
+            count=st.selectbox('Quantidade de linhas',counts,index=counts.index(64) if 64 in counts else len(counts)-1,key='mvp_count')
         starts={'Início':0,'Centro':max(0,(total-count)//2),'Final':total-count}
         with b:interval=st.selectbox('Intervalo analisado',list(starts)+['Personalizado'],key='mvp_interval')
-        with c:start=st.number_input('Primeira linha local',0,total-count,starts[interval],key='mvp_start') if interval=='Personalizado' else starts[interval]
+        with c:
+            if interval=='Personalizado':
+                custom_start=min(max(int(st.session_state.get('mvp_start',starts['Início'])),0),total-count)
+                if st.session_state.get('mvp_start')!=custom_start:st.session_state['mvp_start']=custom_start
+                start=st.number_input('Primeira linha local',0,total-count,custom_start,key='mvp_start')
+            else:start=starts[interval]
         with d:kind=st.selectbox('Formato da máscara',list(MASKS),format_func=MASKS.get,key='mvp_mask')
         a,b,c=st.columns(3)
         with a:fraction=st.slider('Fração solicitada (%)',5,40,18,key='mvp_fraction')/100

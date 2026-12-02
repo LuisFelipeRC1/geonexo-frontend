@@ -1249,7 +1249,7 @@ nav a.active {
 }
 .science-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 .scientific-panel {
@@ -1500,6 +1500,7 @@ main {
     flex-wrap: wrap;
   }
   .science-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
   .heading-title h1 {
@@ -2081,10 +2082,84 @@ main {
   height: auto;
   min-height: 0;
 }
+.copilot-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 9px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.copilot-identity small {
+  color: var(--muted-foreground);
+  font-size: 8px;
+}
 .acoustic-image img {
   display: block;
   height: auto;
   background: white;
+}
+.image-expand-button {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: #102b25e8;
+  color: white;
+  cursor: pointer;
+}
+.image-expand-button svg {
+  width: 15px;
+  height: 15px;
+}
+.image-dialog-content {
+  position: fixed;
+  z-index: 91;
+  top: 50%;
+  left: 50%;
+  width: min(94vw, 1500px);
+  max-height: 94vh;
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 18px 50px #18352e2b;
+}
+.image-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.image-dialog-heading h2 {
+  font-size: 15px;
+}
+.image-dialog-heading p {
+  margin-top: 5px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.image-dialog-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(94vh - 100px);
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
 }
 .region-marker {
   left: 8.333%;
@@ -2522,4 +2597,12 @@ main {
 .science-grid .acoustic-frame {
   height: auto;
   min-height: 0;
+}
+.risk-summary {
+  height: auto;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 5px;
+  margin: 8px 10px;
+  padding: 10px;
 }

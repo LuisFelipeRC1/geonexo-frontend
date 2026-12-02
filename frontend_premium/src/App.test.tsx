@@ -11,6 +11,19 @@ function openScreen(name: string) {
 afterEach(cleanup);
 
 describe("premium frontend preview and contracts", () => {
+  it("starts the real guided experiment and distinguishes the scientific model from text AI", () => {
+    const integrated: AnalysisSnapshot = {
+      ...demoSnapshot,
+      preferred_screen: "reconstruction",
+      copilot_provider: { provider: "Groq", model: "openai/gpt-oss-20b", external_allowed: true },
+    };
+    render(<App snapshot={integrated} mode="streamlit" />);
+    expect(screen.getByRole("heading", { name: "Reconstrução de imagens acústicas" })).toBeTruthy();
+    openScreen("Produtividade");
+    expect(screen.getByText(/IA de texto:/)).toBeTruthy();
+    expect(screen.getByText(/openai\/gpt-oss-20b/)).toBeTruthy();
+    expect(screen.getByText(/SEM IA DE TEXTO/)).toBeTruthy();
+  });
   it("navigates between the three screens without losing the selected candidate", () => {
     render(<App snapshot={demoSnapshot} mode="preview" />);
 
@@ -51,6 +64,23 @@ describe("premium frontend preview and contracts", () => {
     expect(screen.queryByText(/Fixture demonstrativa/)).toBeNull();
   });
 
+  it("opens a larger image viewer without changing the source image", () => {
+    const withImage: AnalysisSnapshot = {
+      ...demoSnapshot,
+      images: { original: "data:image/png;base64,ZmFrZQ==" },
+    };
+    render(<App snapshot={withImage} mode="streamlit" />);
+    openScreen("Reconstrução");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ampliar imagem · Original verdadeiro" }));
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Imagem ampliada: Original verdadeiro" }).getAttribute("src")).toBe(
+      "data:image/png;base64,ZmFrZQ==",
+    );
+    expect(screen.getByText("Visualização ampliada sem alterar a proporção da imagem.")).toBeTruthy();
+  });
+
   it("omits reference error metrics for natural gaps even when stale metrics exist", () => {
     const naturalGap: AnalysisSnapshot = {
       ...demoSnapshot,
@@ -66,19 +96,81 @@ describe("premium frontend preview and contracts", () => {
     expect(screen.queryByText("0,032")).toBeNull();
   });
 
-  it("shows only measured imagery for a complete image", () => {
+  it("keeps the four scientific panels and only shows measured imagery for a complete image", () => {
     const complete: AnalysisSnapshot = {
       ...demoSnapshot,
       analysis_id: "complete-image",
       analysis_mode: "complete",
       reference_available: false,
+      reconstruction_performed: false,
+      integrity: {
+        total: 11520,
+        measured: 11520,
+        missing: 0,
+        accepted: 0,
+        open: 0,
+      },
+      images: { original: "data:image/png;base64,b3JpZ2luYWw=" },
     };
     const { container } = render(<App snapshot={complete} mode="streamlit" />);
     openScreen("Reconstrução");
 
     expect(screen.getByRole("heading", { name: "Imagem medida" })).toBeTruthy();
-    expect(container.querySelectorAll(".scientific-panel")).toHaveLength(1);
-    expect(screen.queryByRole("heading", { name: "Modelo ativo" })).toBeNull();
+    expect(container.querySelectorAll(".scientific-panel")).toHaveLength(4);
+    expect(container.querySelector('img[alt*="original"]')?.getAttribute("src")).toBe(
+      "data:image/png;base64,b3JpZ2luYWw=",
+    );
+    expect(screen.getAllByText("Reconstrução não necessária").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Executar reconstrução" })).toBeNull();
+  });
+
+  it("does not request reconstruction for a natural-gap interval with no missing measurements", () => {
+    const completeNaturalInterval: AnalysisSnapshot = {
+      ...demoSnapshot,
+      analysis_id: "natural-gap-empty",
+      analysis_mode: "natural_gap",
+      reference_available: false,
+      reconstruction_performed: false,
+      integrity: {
+        total: 11520,
+        measured: 11520,
+        missing: 0,
+        accepted: 0,
+        open: 0,
+      },
+      images: { original: "data:image/png;base64,b3JpZ2luYWw=" },
+    };
+    const { container } = render(<App snapshot={completeNaturalInterval} mode="streamlit" />);
+    openScreen("Reconstrução");
+
+    expect(container.querySelectorAll(".scientific-panel")).toHaveLength(4);
+    expect(screen.getByText("Este intervalo não contém lacunas naturais; a reconstrução não é necessária.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Executar reconstrução" })).toBeNull();
+  });
+
+  it("does not report zero accepted or open positions before reconstructing a real natural gap", () => {
+    const pendingNaturalGap: AnalysisSnapshot = {
+      ...demoSnapshot,
+      analysis_id: "natural-gap-pending",
+      analysis_mode: "natural_gap",
+      reference_available: false,
+      reconstruction_performed: false,
+      integrity: {
+        total: 11520,
+        measured: 11160,
+        missing: 360,
+        accepted: 0,
+        open: 0,
+      },
+      images: { original: "data:image/png;base64,b3JpZ2luYWw=" },
+    };
+    const { container } = render(<App snapshot={pendingNaturalGap} mode="streamlit" />);
+    openScreen("Reconstrução");
+
+    const metrics = container.querySelectorAll(".science-summary strong");
+    expect(metrics[1].textContent).toBe("—");
+    expect(metrics[2].textContent).toBe("—");
+    expect(screen.getByRole("button", { name: "Executar reconstrução" })).toBeTruthy();
   });
 
   it("renders v2 risk_db as expected absolute error, not confidence", () => {
@@ -126,7 +218,7 @@ describe("premium frontend preview and contracts", () => {
       "Maior cobertura",
     );
     openScreen("Produtividade");
-    expect(container.querySelector(".response-origin")?.textContent).toBe("Gemini");
+    expect(container.querySelector(".response-origin")?.textContent).toBe("Interpretação da IA · Gemini");
     expect(screen.getByText("0,041")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Mostrar mapa de desvios" }));
     expect(container.querySelector('img[alt*="deviation"]')?.getAttribute("src")).toBe(
@@ -285,8 +377,8 @@ describe("premium frontend preview and contracts", () => {
     };
     render(<App snapshot={withFallback} mode="streamlit" />);
 
-    expect(screen.getAllByText("Síntese local")).toHaveLength(2);
-    expect(screen.getByText("Provedor configurado indisponível; exibida síntese local.")).toBeTruthy();
+    expect(screen.getByText("Síntese local · sem IA externa")).toBeTruthy();
+    expect(screen.getByText("A IA configurada não forneceu uma interpretação validada; síntese local aplicada.")).toBeTruthy();
     expect(screen.getByText(/failure_category: http_503/)).toBeTruthy();
     expect(screen.queryByText("must-not-render")).toBeNull();
   });

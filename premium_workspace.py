@@ -25,9 +25,14 @@ def _report_dialog(snapshot,ctx):
 
 
 def _intervals(ctx):
-    well=ctx['well'];total=len(well.depth);count=min(64,total)
-    starts=dict.fromkeys([0,max(0,(total-count)//2),max(0,total-count)])
-    return [{'from':float(well.depth[start]),'to':float(well.depth[start+count-1]),'unit':''} for start in starts]
+    well=ctx['well'];total=len(well.depth);intervals=[]
+    for count in core._interval_counts(total):
+        starts=dict.fromkeys([0,max(0,(total-count)//2),max(0,total-count)])
+        intervals.extend(
+            {'from':float(well.depth[start]),'to':float(well.depth[start+count-1]),'unit':''}
+            for start in starts
+        )
+    return intervals
 
 
 def _valid_active(event,snapshot,ctx):
@@ -52,21 +57,23 @@ def handle_event(event,snapshot,ctx):
         wid=payload.get('well_id')
         if wid not in options:return False
         st.session_state['mvp_pending_well']=wid
-        st.session_state['mvp_pending_mode']='Imagem original'
+        st.session_state['mvp_pending_mode']='Lacuna simulada'
         return True
     if kind=='select_file' and event.get('analysis_id') is None:
         source=payload.get('source_file')
         if source not in core._source_options(ctx['wid']):return False
         st.session_state['mvp_pending_source']=source
-        st.session_state['mvp_pending_mode']='Lacuna natural' if source=='AMP09' else 'Imagem original'
+        st.session_state['mvp_pending_mode']='Lacuna natural' if source=='AMP09' else 'Lacuna simulada'
         return True
     if kind=='select_interval' and event.get('analysis_id') is None:
         interval=payload.get('interval')
         if not isinstance(interval,dict):return False
         target=next((i for i in _intervals(ctx) if i['from']==interval.get('from') and i['to']==interval.get('to')),None)
         if target is None:return False
-        start=next(i for i,d in enumerate(ctx['well'].depth) if float(d)==target['from'])
-        st.session_state['premium_pending_interval']={'count':min(64,len(ctx['well'].depth)),'start':start}
+        depth=ctx['well'].depth
+        start=next(i for i,d in enumerate(depth) if float(d)==target['from'])
+        end=next(i for i,d in enumerate(depth[start:],start) if float(d)==target['to'])
+        st.session_state['premium_pending_interval']={'count':end-start+1,'start':start}
         return True
     if kind=='import_csv' and event.get('analysis_id') is None:
         st.session_state['premium_import_open']=True
@@ -131,7 +138,8 @@ def handle_event(event,snapshot,ctx):
 
 def run():
     st.markdown('<style>[data-testid="stSidebar"],header[data-testid="stHeader"]{display:none}.st-key-premium-hidden-toolbar{display:none}.block-container{max-width:1600px;padding:0.5rem 1rem 2rem}</style>',unsafe_allow_html=True)
-    st.session_state.setdefault('mvp_mode','Imagem original')
+    st.session_state.setdefault('mvp_mode','Lacuna simulada')
+    st.session_state.setdefault('mvp_count',240)
     pending_interval=st.session_state.pop('premium_pending_interval',None)
     if pending_interval:
         st.session_state['mvp_count']=pending_interval['count']
@@ -139,7 +147,12 @@ def run():
         st.session_state['mvp_start']=pending_interval['start']
     with st.container(key='premium-hidden-toolbar'):
         ctx=core.toolbar()
-    if st.session_state.pop('premium_autorun',False):core._run_analysis(ctx)
+    requested_run=st.session_state.pop('premium_autorun',False)
+    auto_keys=st.session_state.setdefault('premium_auto_started',set())
+    auto_eligible=ctx['mode']=='Lacuna simulada' or (ctx['mode']=='Lacuna natural' and ctx['source']=='AMP09')
+    if requested_run or (auto_eligible and ctx['key'] not in auto_keys):
+        auto_keys.add(ctx['key'])
+        core._run_analysis(ctx)
     snapshot,saved,_=core._current(ctx)
     notes=st.session_state.setdefault('mvp_notes',{}).setdefault(ctx['key'],{})
     response=st.session_state.get('premium_copilot',{}).get(snapshot['analysis_id'])

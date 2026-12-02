@@ -52,6 +52,8 @@ Streamlit Community Cloud: `LuisFelipeRC1/geonexo-frontend`, branch `main`, entr
 
 A branch `integration/premium-v2` preserva a `main` pública. `GEONEXO_PREMIUM=1` ativa as três telas React; sem a variável, o Streamlit anterior continua disponível. O modelo padrão permanece v1. Para o bundle v2 entregue, configure explicitamente `GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models`, `GEONEXO_MODEL_FILENAME=geonexo_unet_v2.pt` e uma revisão imutável do Hub após o upload. Enquanto a publicação v2 estiver bloqueada por HTTP 401, o Docker local monta os três arquivos em `/models` e usa `GEONEXO_MODEL_PATH=/models/geonexo_unet_v2.pt`. O runtime verifica metadados e carrega pesos com `weights_only=True` no motor.
 
+No premium, TATU-22 AMP00 abre com lacuna simulada em 240 linhas e comparação científica já processada em CPU. ANTILOPE-37 AMP09 carrega a lacuna natural e suas estimativas ao selecionar o arquivo. Imagem completa mostra apenas medição real; não cria reconstrução fictícia. O Copilot exibe o modelo científico e, separadamente, o provedor/modelo textual configurado (Groq no Docker local, Gemini opcional), com síntese local quando a resposta externa não é validada.
+
 Em Windows PowerShell, na raiz deste repositório:
 
 ```powershell

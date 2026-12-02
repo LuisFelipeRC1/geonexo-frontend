@@ -95,6 +95,9 @@ export interface AnalysisSnapshot {
   available_intervals?: Interval[];
   interval?: Interval;
   analysis_mode?: AnalysisMode;
+  preferred_screen?: "reconstruction" | "uncertainty" | "productivity";
+  image_geometry?: { plot_top: number; plot_height: number; canvas_height: number };
+  copilot_provider?: { provider: "Groq" | "Gemini" | "Síntese local"; model: string | null; external_allowed: boolean };
   model?: string | { version?: string; artifact_version?: string } | null;
   parameters?: Record<string, unknown>;
   integrity?: IntegritySnapshot;

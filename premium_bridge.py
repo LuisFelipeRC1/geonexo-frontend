@@ -7,7 +7,7 @@ from copy import copy
 import numpy as np
 from geonexo.reconstruction import inpaint, interpolate_hv
 
-from copilot import local_evidence
+from copilot import local_evidence, provider_identity
 from reporting import image_png
 
 
@@ -17,7 +17,7 @@ def _image(snapshot, matrix, *, limits=None, overlay=False):
     item=copy(snapshot)
     item['premium_image']=np.asarray(matrix,float)
     if limits is not None:item['limits']=limits
-    data=image_png(item,'premium_image',overlay)
+    data=image_png(item,'premium_image',overlay,preserve_aspect=True)
     return 'data:image/png;base64,'+base64.b64encode(data).decode('ascii')
 
 
@@ -94,7 +94,11 @@ def component_snapshot(snapshot, ctx, saved, notes=None, copilot=None):
         if valid.size:risk_summary={'mean_db':float(np.nanmean(valid)),'max_db':float(np.nanmax(valid)),'finite_count':int(np.isfinite(valid).sum())}
     result={'analysis_id':snapshot['analysis_id'],'well_id':snapshot['well_id'],'well_name':snapshot['well_name'],
             'source_file':ctx['source'],'interval':{'from':float(snapshot['depth'][0]),'to':float(snapshot['depth'][-1]),'unit':''},
-            'analysis_mode':mode,'model':model if model else {'version':'Sem reconstrução'},
+            'analysis_mode':mode,'preferred_screen':'productivity' if mode=='complete' else 'reconstruction',
+            'image_geometry':{'plot_top':30,'plot_height':max(1,round(800*original.shape[0]/original.shape[1])),
+                              'canvas_height':max(1,round(800*original.shape[0]/original.shape[1]))+80},
+            'copilot_provider':provider_identity(snapshot),
+            'model':model if model else {'version':'Sem reconstrução'},
             'integrity':stats,'reference_available':bool(evidence['reference_available']),
             'experimental_metrics':snapshot.get('experimental_metrics'),
             'candidates':candidates,'images':images,'review_policy':selected,'review_policies':policies,

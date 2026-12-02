@@ -36,6 +36,8 @@ def test_real_snapshot_fields_reach_premium_without_inventing_natural_gap_error(
     assert view['reconstruction_class'][7][0]==2
     assert view['acquisition_suspect_mask'][6][0]
     assert view['recommended_thresholds']==presets
+    assert view['preferred_screen']=='reconstruction'
+    assert view['image_geometry']=={'plot_top':30,'plot_height':71,'canvas_height':151}
     assert not view['reference_available'] and view['experimental_metrics'] is None
     assert {'original','incomplete','opencv','interpolation','model','reviewed','uncertainty','open'} <= set(view['images'])
     assert all(value.startswith('data:image/png;base64,') for value in view['images'].values())

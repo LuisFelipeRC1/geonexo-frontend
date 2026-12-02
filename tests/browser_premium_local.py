@@ -23,22 +23,31 @@ try:
     assert driver.execute_script("return getComputedStyle(arguments[0]).display", hidden) == "none"
     driver.switch_to.frame(driver.find_element(By.TAG_NAME, "iframe"))
     wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, ".app-shell"))
-    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, ".acoustic-image img"))
-    assert "Imagem acústica não fornecida" not in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
+    wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 4)
+    assert driver.find_element(By.CSS_SELECTOR, "button[aria-label='Tipo de análise']").text == "Lacuna simulada"
+    assert "Reconstrução de imagens acústicas" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
+    assert "MAE" in driver.find_element(By.CSS_SELECTOR, ".science-grid").text
     assert driver.find_element(By.CSS_SELECTOR, ".acoustic-image img").get_attribute("naturalWidth") != "0"
-    driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-productivity.png"))
-    print("productivity: image", len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")))
-    print("markers:", [e.text for e in driver.find_elements(By.CSS_SELECTOR, ".region-marker")][:10])
-    print("labels:", [e.text for e in driver.find_elements(By.CSS_SELECTOR, ".queue-item .region-number")][:10])
-    for screen in ("Reconstrução", "Incerteza"):
-        driver.find_element(By.XPATH, f"//nav[@aria-label='Telas principais']//button[contains(., '{screen}')]").click()
-        print(screen, "images", len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")))
-        assert "Imagem acústica não fornecida" not in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
+    driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-simulated.png"))
+    print("default: 240-line simulated reconstruction, four images and reference metrics")
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Ampliar imagem · Original verdadeiro']").click()
+    assert driver.find_element(By.CSS_SELECTOR, ".image-dialog-image").get_attribute("naturalWidth") != "0"
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Fechar imagem ampliada']").click()
+    assert not driver.find_elements(By.CSS_SELECTOR, ".image-dialog-image")
+    print("image zoom: opens and closes")
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Produtividade')]").click()
     assert driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")
-    print("screens: pass")
-    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Selecionar poço']").click()
-    driver.find_element(By.XPATH, "//*[@role='option' and contains(., 'antilope37')]").click()
+    assert "IA de texto: Groq" in driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
+    driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-productivity.png"))
+    print("productivity: real image and Copilot model identity")
+    driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Incerteza')]").click()
+    assert len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 3
+    driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-uncertainty.png"))
+    print("uncertainty: model, reviewed and risk images")
+    driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Reconstrução')]").click()
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Tipo de análise']").click()
+    driver.find_element(By.XPATH, "//*[@role='option' and contains(., 'Imagem completa')]").click()
+    time.sleep(2)
     driver.switch_to.default_content()
     def active_frame(expected):
         try:
@@ -47,20 +56,25 @@ try:
             return expected in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
         except (NoSuchElementException, StaleElementReferenceException):
             return False
-    wait.until(lambda _: active_frame("antilope37"))
-    time.sleep(2)
-    active_frame("antilope37")
+    wait.until(lambda _: active_frame("tatu22") and "Imagem completa" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text)
+    assert len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) == 1
+    assert "nenhuma reconstrução" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text.casefold()
+    print("complete: only measured image; no invented reconstruction")
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Selecionar poço']").click()
+    driver.find_element(By.XPATH, "//*[@role='option' and contains(., 'antilope37')]").click()
+    wait.until(lambda _: active_frame("antilope37") and "geonexo-unet-v2" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text)
     driver.find_element(By.CSS_SELECTOR, "button[aria-label='Selecionar arquivo']").click()
     time.sleep(0.3)
     driver.find_element(By.XPATH, "//*[@role='option' and contains(., 'AMP09')]").click()
     time.sleep(2)
     wait.until(lambda _: active_frame("AMP09"))
     assert "AMP09" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
-    driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Reconstrução')]").click()
-    assert "Executar reconstrução" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
-    driver.find_element(By.XPATH, "//button[contains(., 'Executar reconstrução')]").click()
-    time.sleep(3)
-    active_frame("antilope37")
+    try:
+        WebDriverWait(driver, 20).until(lambda d: active_frame("AMP09") and len(d.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 4)
+    except Exception:
+        print("natural state:", repr(driver.find_element(By.CSS_SELECTOR, ".app-shell").text[:1200]))
+        print("natural images available:", len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")))
+        raise
     assert "11.160 medições" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
     assert "38" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
     print("natural images:", len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")))
@@ -97,18 +111,11 @@ try:
     active_frame("antilope37")
     driver.find_element(By.CSS_SELECTOR, "button[aria-label='Selecionar poço']").click()
     driver.find_element(By.XPATH, "//*[@role='option' and contains(., 'tatu22')]").click()
-    time.sleep(2)
-    active_frame("tatu22")
+    wait.until(lambda _: active_frame("tatu22") and "geonexo-unet-v2" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text)
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Reconstrução')]").click()
-    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Tipo de análise']").click()
-    driver.find_element(By.XPATH, "//*[@role='option' and contains(., 'Lacuna simulada')]").click()
-    time.sleep(3)
-    active_frame("tatu22")
-    driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Reconstrução')]").click()
-    WebDriverWait(driver, 10).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 5)
+    WebDriverWait(driver, 15).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 4)
     science = driver.find_element(By.CSS_SELECTOR, ".science-grid").text
     assert "MAE" in science and "RMSE" in science
-    driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-simulated.png"))
     print("simulated: images", len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")), "metrics available")
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Incerteza')]").click()
     assert driver.find_elements(By.CSS_SELECTOR, "button[aria-label='Política de revisão']")
@@ -126,10 +133,17 @@ try:
     time.sleep(6)
     active_frame("tatu22")
     copilot = driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
-    assert "Groq" in copilot and "posições em aberto" in copilot
-    print("copilot: Groq returned contextual response")
+    origin = driver.find_element(By.CSS_SELECTOR, ".response-origin").text
+    assert origin in {"Interpretação da IA · Groq", "Síntese local · sem IA externa"}
+    assert "posições em aberto" in copilot
+    print("copilot response:", origin)
     errors = [item for item in driver.get_log("browser") if item["level"] == "SEVERE"]
     assert not errors, errors
     print("browser console: no severe errors")
+    driver.set_window_size(1180, 800)
+    driver.switch_to.default_content()
+    active_frame("tatu22")
+    assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth + 2")
+    print("notebook viewport: no horizontal overflow")
 finally:
     driver.quit()

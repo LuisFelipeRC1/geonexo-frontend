@@ -4,7 +4,7 @@ import pytest
 import streamlit as st
 import numpy as np
 
-from copilot import answer,local_answer,local_evidence,public_evidence
+from copilot import answer,local_answer,local_evidence,public_evidence,provider_identity
 from copilot import (
     _comparison,
     _generated_text_error,
@@ -38,6 +38,14 @@ def test_public_payload_excludes_matrices_notes_and_private_sources():
     assert public_evidence(snap) is None
     result=answer(snap,'Resuma',api_key='test',client_factory=lambda **kwargs: (_ for _ in ()).throw(AssertionError('network')))
     assert result['origin']=='Síntese local'
+
+
+def test_display_provider_identity_never_enables_external_ai_for_private_file(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    public=sample()
+    assert provider_identity(public)=={'provider':'Groq','model':'openai/gpt-oss-20b','external_allowed':True}
+    public['source_file']='cliente_privado.csv'
+    assert provider_identity(public)=={'provider':'Síntese local','model':None,'external_allowed':False}
 
 
 def test_model_response_fields_are_qualitative_and_python_owns_context_fields():

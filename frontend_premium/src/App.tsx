@@ -13,6 +13,7 @@ import {
   Focus,
   Info,
   Layers3,
+  Maximize2,
   MessageSquareText,
   ScanLine,
   ShieldCheck,
@@ -277,16 +278,18 @@ function Header({
             <FileText aria-hidden="true" />
             Relatório
           </button>
-          <button
-            className="button button-quiet header-run"
-            onClick={onRun}
-            type="button"
-            disabled={!well || !file}
-            title="Solicitar análise ao Python"
-          >
-            <Activity aria-hidden="true" />
-            Analisar
-          </button>
+          {snapshot?.analysis_mode !== "complete" && (
+            <button
+              className="button button-quiet header-run"
+              onClick={onRun}
+              type="button"
+              disabled={!well || !file}
+              title="Executar novamente a análise local"
+            >
+              <Activity aria-hidden="true" />
+              Analisar
+            </button>
+          )}
         </div>
     </header>
   );
@@ -352,16 +355,34 @@ function AcousticView({
   selectedId,
   onSelect,
   showMarkers = true,
+  emptyTitle,
+  emptyDetail,
 }: {
   snapshot: AnalysisSnapshot | null;
   imageKey: AnalysisImageKey;
   selectedId: string | null;
   onSelect?: (regionId: string) => void;
   showMarkers?: boolean;
+  emptyTitle?: string;
+  emptyDetail?: string;
 }) {
   const image = snapshot?.images?.[imageKey];
+  const [expanded, setExpanded] = useState(false);
   const candidates = snapshot?.candidates ?? [];
   const interval = snapshot?.interval;
+  const imageGeometry = snapshot?.image_geometry ?? { plot_top: 30, plot_height: 280, canvas_height: 360 };
+  const imageTitle: Record<AnalysisImageKey, string> = {
+    original: snapshot?.analysis_mode === "simulated_gap" ? "Original verdadeiro" : "Imagem medida",
+    incomplete: "Entrada com lacunas",
+    opencv: "Reconstrução OpenCV",
+    interpolation: "Interpolação horizontal e vertical",
+    model: "Reconstrução GeoNexo IA",
+    raw: "Reconstrução bruta",
+    reviewed: "Resultado após revisão",
+    uncertainty: "Indicador de incerteza",
+    open: "Regiões em aberto",
+    deviation: "Mapa de desvios",
+  };
   return (
     <div className="acoustic-view">
       <div className="acoustic-frame">
@@ -375,26 +396,63 @@ function AcousticView({
           )}
         </div>
         <div className="acoustic-image">
-          <div className="azimuth-axis" aria-hidden="true">
+          <div className="azimuth-axis" aria-label="Índice da amostra ao redor do poço">
             {snapshot?.candidates?.some((candidate) => candidate.azimuth_from !== undefined) && (
               <>
-                <span>0°</span>
-                <span>90°</span>
-                <span>180°</span>
-                <span>270°</span>
-                <span>360°</span>
+                <span>0</span>
+                <span>45</span>
+                <span>90</span>
+                <span>135</span>
+                <span>179</span>
               </>
             )}
           </div>
           {image ? (
-            <img src={image} alt={`Imagem acústica fornecida pelo Python: ${imageKey}`} />
+            <>
+              <img src={image} alt={`Imagem acústica fornecida pelo Python: ${imageKey}`} />
+              <Dialog.Root open={expanded} onOpenChange={setExpanded}>
+                <Dialog.Trigger asChild>
+                  <button
+                    className="image-expand-button"
+                    type="button"
+                    aria-label={`Ampliar imagem · ${imageTitle[imageKey]}`}
+                  >
+                    <Maximize2 aria-hidden="true" />
+                  </button>
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="dialog-overlay" />
+                  <Dialog.Content className="image-dialog-content">
+                    <div className="image-dialog-heading">
+                      <div>
+                        <Dialog.Title>{imageTitle[imageKey]}</Dialog.Title>
+                        <Dialog.Description>
+                          Visualização ampliada sem alterar a proporção da imagem.
+                        </Dialog.Description>
+                      </div>
+                      <Dialog.Close asChild>
+                        <button className="button button-quiet" aria-label="Fechar imagem ampliada" type="button">
+                          <X aria-hidden="true" />
+                        </button>
+                      </Dialog.Close>
+                    </div>
+                    <img
+                      className="image-dialog-image"
+                      src={image}
+                      alt={`Imagem ampliada: ${imageTitle[imageKey]}`}
+                    />
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
+            </>
           ) : (
             <div className="acoustic-placeholder">
               <Layers3 aria-hidden="true" />
               <strong>
-                {imageKey === "deviation" ? "Mapa de desvios não fornecido" : "Imagem acústica não fornecida"}
+                {emptyTitle ??
+                  (imageKey === "deviation" ? "Mapa de desvios não fornecido" : "Imagem acústica não fornecida")}
               </strong>
-              <span>A visualização será preenchida pelo snapshot Python.</span>
+              <span>{emptyDetail ?? "A visualização será preenchida pelo snapshot Python."}</span>
             </div>
           )}
           {showMarkers &&
@@ -406,7 +464,7 @@ function AcousticView({
                     candidateId(candidate) === selectedId ? "selected" : ""
                   }`}
                   key={String(candidate.region_id)}
-                  style={{ top: `calc(20px + (100% - 20px) * ${(30 + 2.8 * candidate.plot_position_pct) / 360})` }}
+                  style={{ top: `calc(20px + (100% - 20px) * ${(imageGeometry.plot_top + imageGeometry.plot_height * candidate.plot_position_pct / 100) / imageGeometry.canvas_height})` }}
                   aria-label={`Selecionar região ${candidateDisplayId(candidate)}`}
                   onClick={() => onSelect(String(candidate.region_id))}
                   type="button"
@@ -471,6 +529,10 @@ function MetricsSummary({
   const measured = integrity?.measured ?? integrity?.measured_count;
   const accepted = integrity?.accepted ?? integrity?.accepted_count;
   const open = integrity?.open ?? integrity?.open_count;
+  const missing = integrity?.missing ?? integrity?.missing_count;
+  const noNaturalGap = mode === "natural_gap" && missing === 0;
+  const reconstructionPending =
+    snapshot?.reconstruction_performed === false && mode !== "complete" && !noNaturalGap;
   const coverage = integrity?.coverage_percent;
   const reconstructed =
     integrity?.reconstructed_coverage_percent ?? integrity?.coverage_gap_percent;
@@ -496,7 +558,9 @@ function MetricsSummary({
       <div>
         <span>Estimativas mantidas</span>
         <strong>
-          {typeof reconstructed === "number"
+          {reconstructionPending
+            ? "—"
+            : typeof reconstructed === "number"
             ? `${formatNumber(reconstructed, 1)}%`
             : typeof accepted === "number"
               ? formatNumber(accepted, 0)
@@ -505,7 +569,13 @@ function MetricsSummary({
       </div>
       <div>
         <span>{experimental ? "MAE · modelo ativo" : "Regiões em aberto"}</span>
-        <strong>{experimental ? formatNumber(modelMetrics?.mae) : formatNumber(open, 0)}</strong>
+        <strong>
+          {experimental
+            ? formatNumber(modelMetrics?.mae)
+            : reconstructionPending
+              ? "—"
+              : formatNumber(open, 0)}
+        </strong>
       </div>
       <div>
         <span>RMSE · modelo ativo</span>
@@ -545,7 +615,10 @@ function ScientificScreen({
     snapshot?.reference_available ??
     Boolean(snapshot?.reference !== undefined && snapshot.reference !== null);
   const referenceAvailable = mode === "simulated_gap" && hasReference;
-  const pendingReconstruction = mode !== "complete" && snapshot?.reconstruction_performed === false;
+  const missingCount = snapshot?.integrity?.missing ?? snapshot?.integrity?.missing_count;
+  const noNaturalGap = mode === "natural_gap" && missingCount === 0;
+  const pendingReconstruction =
+    mode !== "complete" && snapshot?.reconstruction_performed === false && !noNaturalGap;
   const metricSource = snapshot?.reference_metrics ?? snapshot?.experimental_metrics ?? {};
   const modelMetrics = metricSource.model;
   const opencvMetrics = metricSource.opencv ?? metricSource.baseline;
@@ -562,17 +635,30 @@ function ScientificScreen({
         { title: "Regiões em aberto", image: "open", state: "Sem estimativa mantida" },
       ]
     : [
-        { title: "Imagem medida", image: "original", state: "Medições" },
+        {
+          title: referenceAvailable ? "Original verdadeiro" : "Imagem medida",
+          image: "original",
+          state: referenceAvailable ? "Referência" : "Medições",
+        },
         { title: "Entrada com lacunas", image: "incomplete", state: "Dados de entrada" },
-        { title: "Método OpenCV", image: "opencv", state: "Baseline" },
-        { title: "Modelo ativo", image: "model", state: "Estimativa" },
+        { title: "Reconstrução OpenCV", image: "opencv", state: "Baseline" },
+        { title: "Reconstrução GeoNexo IA", image: "model", state: "Estimativa" },
       ];
-  if (!uncertainty && snapshot?.images?.interpolation && mode !== "complete") {
-    cards.splice(3, 0, { title: "Interpolação bidirecional", image: "interpolation", state: "Comparação" });
-  }
-  const visibleCards = mode === "complete" || pendingReconstruction
-    ? [{ title: "Imagem medida", image: "original" as AnalysisImageKey, state: "Medições" }]
-    : cards;
+  const visibleCards = cards;
+  const unavailableTitle = noNaturalGap
+    ? "Sem lacunas naturais"
+    : pendingReconstruction
+      ? "Aguardando reconstrução"
+      : mode === "complete"
+        ? "Reconstrução não necessária"
+        : "Visualização não fornecida";
+  const unavailableDetail = noNaturalGap
+    ? "O backend confirmou que este intervalo não contém posições ausentes."
+    : pendingReconstruction
+      ? "Execute a reconstrução para receber esta imagem do backend."
+      : mode === "complete"
+        ? "Este intervalo está completo; nenhuma estimativa foi gerada."
+        : "O backend não enviou esta visualização para o intervalo ativo.";
   const policyOptions = snapshot?.review_policies?.map((policy) => ({
     value: policy.id,
     label: policy.label,
@@ -602,6 +688,12 @@ function ScientificScreen({
             <div className="scientific-caveat">
               <Info aria-hidden="true" />
               <p>Imagem completa neste intervalo. Não há reconstrução nem indicador de incerteza para avaliar; investigue as regiões candidatas na estação de revisão.</p>
+            </div>
+          )}
+          {noNaturalGap && (
+            <div className="scientific-caveat">
+              <Info aria-hidden="true" />
+              <p>Este intervalo não contém lacunas naturais; a reconstrução não é necessária.</p>
             </div>
           )}
           {pendingReconstruction && (
@@ -713,7 +805,14 @@ function ScientificScreen({
                       </div>
                     </>
                   ) : (
-                    <AcousticView snapshot={snapshot} imageKey={card.image} selectedId={null} showMarkers={false} />
+                    <AcousticView
+                  snapshot={snapshot}
+                  imageKey={card.image}
+                  selectedId={null}
+                  showMarkers={false}
+                  emptyTitle={unavailableTitle}
+                  emptyDetail={unavailableDetail}
+                    />
                   )}
                   <div className="image-metrics">
                     {canShowErrors ? (
@@ -739,7 +838,7 @@ function ScientificScreen({
               );
             })}
           </div>
-          {!referenceAvailable && mode !== "complete" && !pendingReconstruction && (
+          {!referenceAvailable && mode !== "complete" && !pendingReconstruction && !noNaturalGap && (
             <div className="scientific-caveat">
               <Info aria-hidden="true" />
               <p>
@@ -889,6 +988,16 @@ function CopilotPanel({
         </span>
         <span className="context-count">{candidates.length || 0} regiões</span>
       </div>
+      {snapshot && (
+        <div className="copilot-identity">
+          <span><strong>Motor científico:</strong> {modelName(snapshot)} · CPU</span>
+          <span>
+            <strong>IA de texto:</strong> {snapshot.copilot_provider?.provider ?? (demo ? "prévia" : "não informada")}
+            {snapshot.copilot_provider?.model ? ` · ${snapshot.copilot_provider.model}` : ""}
+          </span>
+          {!snapshot.copilot_provider?.external_allowed && !demo && <small>Arquivo próprio: processamento e síntese somente locais.</small>}
+        </div>
+      )}
       {demo && (
         <label className="copilot-preview-control">
           Estado visual da prévia
@@ -903,7 +1012,7 @@ function CopilotPanel({
       <div className="copilot-conversation" role="log" aria-live="polite">
         {snapshot?.deterministic_insights?.length ? (
           <section className="copilot-insights" aria-label="Insights determinísticos">
-            <span className="assistant-eyebrow">INSIGHTS DA ANÁLISE</span>
+            <span className="assistant-eyebrow">INDICADORES CALCULADOS · SEM IA DE TEXTO</span>
             {snapshot.deterministic_insights.map((finding, index) => (
               <p key={`${index}-${finding}`}>{finding}</p>
             ))}
@@ -926,14 +1035,10 @@ function CopilotPanel({
         {response && (
           <section className="chat-response">
             <span className={`response-origin ${response.origin === "Gemini" ? "is-gemini" : ""}`}>
-              {responseOrigin(response)}
+              {response.origin === "Síntese local" ? "Síntese local · sem IA externa" : `Interpretação da IA · ${responseOrigin(response)}`}
             </span>
-            {response.summary && <p className="response-summary">{response.summary}</p>}
             <p>{response.answer}</p>
             <EvidenceValues response={response} />
-            {response.findings?.map((finding, index) => (
-              <p key={index}>{typeof finding === "string" ? finding : finding.text}</p>
-            ))}
             {response.recommended_actions?.map((action, index) => {
               const matching = candidates.find(
                 (candidate) =>
@@ -961,7 +1066,11 @@ function CopilotPanel({
               <p className="response-limitations">{response.limitations.join(" ")}</p>
             ) : null}
             {response.fallback_reason && (
-              <p className="response-limitations">Provedor configurado indisponível; exibida síntese local.</p>
+              <p className="response-limitations">
+                {response.fallback_reason.startsWith("Arquivo próprio")
+                  ? "Arquivo próprio: síntese local, sem envio à IA externa."
+                  : "A IA configurada não forneceu uma interpretação validada; síntese local aplicada."}
+              </p>
             )}
             {safeDiagnostics(response).length > 0 && (
               <details className="response-diagnostics">
@@ -1050,7 +1159,7 @@ function CopilotPanel({
             <ArrowUp aria-hidden="true" />
           </button>
         </div>
-        <p>O Copilot apoia a revisão. A decisão final é do especialista.</p>
+        <p>A IA de texto interpreta indicadores já calculados; não mede confiança nem emite diagnóstico. A decisão é do especialista.</p>
       </form>
     </aside>
   );
@@ -1399,7 +1508,7 @@ export function App({
   onEvent,
 }: AppProps) {
   const demo = mode === "preview";
-  const [screen, setScreen] = useState<Screen>("productivity");
+  const [screen, setScreen] = useState<Screen>(snapshot?.preferred_screen ?? "productivity");
   const [well, setWell] = useState(snapshot?.well_id ?? wellOptions?.[0] ?? "");
   const [file, setFile] = useState(snapshot?.source_file ?? "");
   const [interval, setInterval] = useState<Interval | undefined>(snapshot?.interval);
@@ -1502,13 +1611,14 @@ export function App({
         : intervalsByFile?.[`${value}|${nextFile}`]?.[0];
     setFile(nextFile);
     setInterval(nextInterval);
-    setScreen("productivity");
+    setScreen("reconstruction");
     const targetContext = makeContextKey(value, nextFile, nextInterval, undefined);
     send("select_well", { well_id: value }, targetContext, null);
   };
 
   const changeFile = (value: string) => {
     setFile(value);
+    setScreen("reconstruction");
     const nextInterval =
       snapshot?.well_id === well && snapshot.source_file === value
         ? snapshot.interval
@@ -1520,6 +1630,7 @@ export function App({
 
   const changeInterval = (value: Interval) => {
     setInterval(value);
+    setScreen("reconstruction");
     const targetContext = makeContextKey(well, file, value, undefined);
     send("select_interval", { interval: value }, targetContext, null);
   };

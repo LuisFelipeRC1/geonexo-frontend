@@ -55,6 +55,15 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
         classes[~np.isfinite(original) & ~np.isfinite(output)]=3
     model_limits=model.get('limitations') if v2 else None
     limits_text=' '.join(model_limits) if isinstance(model_limits,list) else model_limits
+    if v2:
+        limitations=limits_text or 'Modelo v2 experimental; risco não é probabilidade.'
+    elif model:
+        limitations=LIMITATIONS if well.value_unit=='dB' else LIMITATIONS.replace(
+            'AMP: atenuação acústica em dB;','AMP: unidade não informada pelo arquivo importado;')
+    else:
+        limitations='Nenhuma inferência de modelo foi executada; métricas de reconstrução e risco não se aplicam.'
+        if well.value_unit!='dB':
+            limitations+=' AMP: unidade não informada pelo arquivo importado.'
     return {'analysis_id':identity,'created_utc':datetime.now(timezone.utc).isoformat(),
         'well_id':well.well_id,'well_name':well.well_name,'source':well.source,'source_file':source_file,
         'source_revision':source_revision,'value_unit':well.value_unit,'depth_unit':well.depth_unit,
@@ -71,7 +80,7 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
         'candidates':candidates,'model':model,'parameters':params,'limits':limits,'colorscale':colorscale,
         'reconstruction_performed':raw is not None,
         'engine_revision':engine_revision,'runtime_versions':runtime_versions,
-        'limitations':(limits_text or 'Modelo v2 experimental; risco não é probabilidade.') if v2 else (LIMITATIONS if well.value_unit=='dB' else LIMITATIONS.replace('AMP: atenuação acústica em dB;','AMP: unidade não informada pelo arquivo importado;')),
+        'limitations':limitations,
         'scope':'Intervalo carregado; não representa o poço completo.'}
 
 

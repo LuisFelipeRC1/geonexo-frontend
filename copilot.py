@@ -524,6 +524,18 @@ def public_evidence(snapshot):
     return evidence
 
 
+def provider_identity(snapshot):
+    """Non-secret display identity; imported data always stays local."""
+    if public_evidence(snapshot) is None:
+        return {"provider": "Síntese local", "model": None, "external_allowed": False}
+    provider = str(_setting("COPILOT_PROVIDER", "gemini") or "gemini").strip().casefold()
+    if provider == "groq":
+        return {"provider": "Groq", "model": _setting("GROQ_MODEL", GROQ_MODEL_DEFAULT), "external_allowed": True}
+    if provider == "gemini":
+        return {"provider": "Gemini", "model": _setting("GEMINI_MODEL", MODEL_DEFAULT), "external_allowed": True}
+    return {"provider": "Síntese local", "model": None, "external_allowed": False}
+
+
 def _number(value, digits=2):
     number = _as_finite_float(value)
     if number is None:
