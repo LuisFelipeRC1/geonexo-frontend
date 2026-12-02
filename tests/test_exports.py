@@ -7,6 +7,7 @@ from pypdf import PdfReader
 from geonexo.data import WellImage
 from analysis_record import create_snapshot,metadata_json,candidates_csv,matrix_csv,matrix_npz,store_snapshot
 from reporting import report_pdf,image_png
+from ui_common import category_label
 
 
 def sample():
@@ -104,3 +105,13 @@ def test_experiment_export_keeps_true_reference_distinct_from_masked_input():
     text=' '.join(page.extract_text() for page in PdfReader(io.BytesIO(report_pdf(snap,{}))).pages)
     assert 'Original verdadeiro' in text
     assert 'Ocultadas artificialmente na entrada: 4' in text
+    assert category_label(snap,'missing')=='Valor ocultado no experimento'
+
+
+def test_imported_unknown_amp_unit_is_not_called_db():
+    original=np.ones((8,180));depth=np.arange(8,dtype=float)
+    well=WellImage('import-example','EXAMPLE',depth,original,tuple(map(str,range(180))),
+                   source='Arquivo importado na sessão',value_unit='não informada')
+    snap=create_snapshot(well,original,depth,0,'example.csv',limits=(0.,2.))
+    assert 'AMP: unidade não informada' in snap['limitations']
+    assert 'input_amp' in matrix_csv(snap).decode().splitlines()[0]

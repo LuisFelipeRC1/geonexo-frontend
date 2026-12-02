@@ -56,7 +56,8 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
         'candidates':candidates,'model':model,'parameters':params,'limits':limits,'colorscale':colorscale,
         'reconstruction_performed':raw is not None,
         'engine_revision':engine_revision,'runtime_versions':runtime_versions,
-        'limitations':LIMITATIONS,'scope':'Intervalo carregado; não representa o poço completo.'}
+        'limitations':LIMITATIONS if well.value_unit=='dB' else LIMITATIONS.replace('AMP: atenuação acústica em dB;','AMP: unidade não informada pelo arquivo importado;'),
+        'scope':'Intervalo carregado; não representa o poço completo.'}
 
 
 def _safe(value):

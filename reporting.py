@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from plotly.colors import sample_colorscale
-from ui_common import CATEGORIES
+from ui_common import category_label
 
 
 def image_png(snapshot,key='reconstruction',overlay=False):
@@ -94,7 +94,7 @@ def report_pdf(snapshot,notes,copilot=None):
     if not snapshot['candidates']:story.append(p('Nenhuma região candidata foi identificada pelo critério atual.'))
     for item in snapshot['candidates']:
         note=notes.get(item['region_id'],{})
-        story.extend([p(f"{item['label']} - {CATEGORIES[item['category']]}",'Heading2'),p(f"DEPTH {item['depth_from']:.5f} - {item['depth_to']:.5f}; amostras {item['azimuth_from']} - {item['azimuth_to']}; score {format(item['score'],'.4f') if item['score'] is not None else 'Não aplicável'}"),
+        story.extend([p(f"{item['label']} - {category_label(snapshot,item['category'])}",'Heading2'),p(f"DEPTH {item['depth_from']:.5f} - {item['depth_to']:.5f}; amostras {item['azimuth_from']} - {item['azimuth_to']}; score {format(item['score'],'.4f') if item['score'] is not None else 'Não aplicável'}"),
             p(item['message']),p('Situação: '+note.get('status','Pendente')),p('Observação: '+note.get('observation','Sem observação.')),
             p('Decisão manual: '+note.get('decision','Não registrada.')),Spacer(1,3*mm)])
     def footer(canvas,doc):

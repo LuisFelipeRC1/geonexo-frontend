@@ -53,6 +53,7 @@ def test_gemini_key_and_model_from_streamlit_secrets(monkeypatch):
     capture={}
     def factory(**kwargs):
         assert kwargs['api_key']=='secret-test'
+        assert kwargs['timeout']==25.0
         return fake_client({
         'answer':'Revise a região indicada e confirme com o especialista.',
         'evidence_ids':['metric:missing'],'focus_region':None,'limitations':[]},capture)(**kwargs)
