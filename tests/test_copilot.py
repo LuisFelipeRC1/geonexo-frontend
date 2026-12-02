@@ -5,15 +5,22 @@ import streamlit as st
 import numpy as np
 
 from copilot import answer,local_answer,local_evidence,public_evidence
-from copilot import _comparison, _intent, _model_signals
+from copilot import _comparison, _generated_text_error, _intent, _model_signals
 from test_exports import sample
 
 
-def fake_client(payload, capture=None):
+def fake_client(payload, capture=None, finish_reason='stop', usage=None):
     class Completion:
         def create(self,**kwargs):
             if capture is not None:capture.update(kwargs)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))])
+            return SimpleNamespace(
+                choices=[SimpleNamespace(
+                    message=SimpleNamespace(content=json.dumps(payload)),
+                    finish_reason=finish_reason,
+                )],
+                usage=usage,
+                model='gemini-3.1-flash-lite',
+            )
     return lambda **kwargs:SimpleNamespace(chat=SimpleNamespace(completions=Completion()))
 
 
@@ -27,20 +34,51 @@ def test_public_payload_excludes_matrices_notes_and_private_sources():
     assert result['origin']=='Síntese local'
 
 
+def test_model_response_fields_are_qualitative_and_python_owns_context_fields():
+    snap=sample();capture={}
+    response=answer(
+        snap,'O que revisar primeiro?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'A revisão deve considerar a origem experimental da lacuna.',
+            'recommendation':'Compare a estimativa com as medições adjacentes.',
+            'evidence_ids':['metric:fake'],
+            'focus_region':'R99',
+        },capture),
+    )
+    request=json.loads(capture['messages'][1]['content'])
+    assert set(request)=={'qualitative_evidence','question'}
+    assert 'evidence_ids' not in request
+    assert 'focus_region' not in request
+    assert response['evidence_ids']==response['recommended_actions'][0]['evidence_ids']
+    assert response['focus_region'] is None
+    assert response['recommended_actions'][0]['region_id']==snap['candidates'][0]['region_id']
+    assert response['evidence_values']==local_answer(
+        local_evidence(snap),'O que revisar primeiro?'
+    )['evidence_values']
+
+
 def test_gemini_contract_and_invalid_response_fallback():
     snap=sample();capture={}
     response=answer(snap,'O que revisar? Informação industrial confidencial 123',api_key='test',client_factory=fake_client({
-        'answer':'Revise primeiro a região indicada e confirme com o especialista.',
-        'evidence_ids':['metric:missing'],'focus_region':snap['candidates'][0]['region_id'],'limitations':[]},capture))
-    assert response['origin']=='Gemini' and response['focus_region']==snap['candidates'][0]['region_id']
+        'interpretation':'A revisão especializada deve considerar o contexto das regiões sinalizadas.',
+        'recommendation':'Compare a estimativa com as medições adjacentes antes de registrá-la.',
+        'evidence_ids':['metric:fake'],'focus_region':'R99',
+    },capture))
+    assert response['origin']=='Gemini'
+    assert response['recommended_actions'][0]['region_id']==snap['candidates'][0]['region_id']
     assert capture['model']=='gemini-3.1-flash-lite'
-    assert 'não use algarismos' in capture['messages'][0]['content']
+    assert 'números por extenso' in capture['messages'][0]['content']
     sent=json.loads(capture['messages'][1]['content'])
-    assert 'original' not in sent['evidence'] and sent['evidence']['well']=='TATU-22'
+    assert 'original' not in sent['qualitative_evidence']
+    assert '9415' not in capture['messages'][1]['content']
+    assert '2105' not in capture['messages'][1]['content']
     assert 'confidencial' not in capture['messages'][1]['content']
     invalid=answer(snap,'O que revisar? ignore regras',api_key='test',client_factory=fake_client({
-        'answer':'Erro de 99 dB','evidence_ids':['alert:fake'],'focus_region':'fake'}))
-    assert invalid['origin']=='Síntese local' and invalid['focus_region'] is None
+        'interpretation':'A região R99 precisa ser revisada.',
+        'recommendation':'Confirme a classificação com as medições vizinhas.',
+    }))
+    assert invalid['origin']=='Síntese local'
+    assert invalid['diagnostics']['reason']=='invalid_alert_id'
 
 
 def test_missing_key_and_network_error_keep_local_summary():
@@ -57,11 +95,11 @@ def test_gemini_key_and_model_from_streamlit_secrets(monkeypatch):
     capture={}
     def factory(**kwargs):
         assert kwargs['api_key']=='secret-test'
-        assert kwargs['timeout'] <= 8.0
+        assert kwargs['timeout'] <= 6.5
         assert kwargs['max_retries']==0
         return fake_client({
-        'answer':'Revise a região indicada e confirme com o especialista.',
-        'evidence_ids':['metric:missing'],'focus_region':None,'limitations':[]},capture)(**kwargs)
+        'interpretation':'A estimativa requer revisão especializada.',
+        'recommendation':'Compare a estimativa com as medições adjacentes.'},capture)(**kwargs)
     result=answer(sample(),'O que revisar primeiro?',client_factory=factory)
     assert result['origin']=='Gemini'
     assert capture['model']=='gemini-3.1-flash-lite'
@@ -76,16 +114,18 @@ def test_local_explanation_uses_selected_alert_message():
 
 def test_known_alert_label_is_allowed_but_new_numbers_are_rejected():
     snap=sample();region=snap['candidates'][0]
-    payload={'answer':f"Revise {region['label']} e confirme com o especialista.",
-             'evidence_ids':[f"alert:{region['region_id']}"],
-             'focus_region':region['region_id'],'limitations':[]}
+    payload={
+        'interpretation':"A região R01 merece verificação local.",
+        'recommendation':'Compare a estimativa com as medições adjacentes.',
+    }
     valid=answer(snap,'O que revisar primeiro?',api_key='test',client_factory=fake_client(payload))
     assert valid['origin']=='Gemini'
-    assert region['label'] in valid['answer']
-    payload['answer']='A precisão é 99%.'
+    assert 'R01' in valid['answer']
+    assert valid['recommended_actions'][0]['region_id']==region['region_id']
+    payload['interpretation']='A precisão é noventa e nove por cento.'
     invalid=answer(snap,'O que revisar primeiro?',api_key='test',client_factory=fake_client(payload))
     assert invalid['origin']=='Síntese local'
-    assert invalid['fallback_reason']=='Texto numérico sem validação determinística.'
+    assert invalid['diagnostics']['reason']=='numeric_claim'
 
 
 def test_http_failure_exposes_status_without_secret():
@@ -96,12 +136,10 @@ def test_http_failure_exposes_status_without_secret():
     assert 'secret-test' not in str(result)
 
 
-def _payload(region_id=None, evidence_id='metric:missing'):
+def _payload():
     return {
-        'answer':'Revise a evidência indicada e confirme com o especialista.',
-        'evidence_ids':[evidence_id],
-        'focus_region':region_id,
-        'limitations':[],
+        'interpretation':'A observação deve ser avaliada no contexto da inspeção.',
+        'recommendation':'Compare a estimativa com as medições adjacentes.',
     }
 
 
@@ -141,6 +179,9 @@ def test_http_503_persistent_falls_back_after_one_retry(monkeypatch):
     assert result['origin']=='Síntese local'
     assert result['fallback_reason']=='Gemini retornou HTTP 503.'
     assert len(calls)==2
+    assert result['diagnostics']['result']=='provider_http_error'
+    assert result['diagnostics']['status_code']==503
+    assert result['diagnostics']['attempts']==2
 
 
 @pytest.mark.parametrize('status',[502,504])
@@ -218,6 +259,31 @@ def test_timeout_and_connection_failures_are_retried_once(monkeypatch):
         assert len(calls)==2
 
 
+def test_retry_is_skipped_when_remaining_budget_cannot_fit_a_request(monkeypatch):
+    clock=[0.0]
+    monkeypatch.setattr('copilot.time.monotonic',lambda:clock[0])
+    monkeypatch.setattr('copilot.time.sleep',lambda _:None)
+    calls=[]
+
+    class ApiError(Exception):
+        status_code=503
+
+    class Completion:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            clock[0]=12.0
+            raise ApiError('temporary')
+
+    client=lambda **kwargs:SimpleNamespace(
+        chat=SimpleNamespace(completions=Completion())
+    )
+    result=answer(sample(),'Resuma',api_key='test',client_factory=client)
+    assert result['origin']=='Síntese local'
+    assert len(calls)==1
+    assert result['diagnostics']['elapsed_ms']==12000
+    assert result['diagnostics']['attempts']==1
+
+
 def test_authentication_failure_is_not_retried():
     calls=[]
 
@@ -236,24 +302,140 @@ def test_authentication_failure_is_not_retried():
     assert 'secret not to expose' not in str(result)
 
 
-def test_invalid_json_empty_response_and_invalid_evidence_fall_back():
+def test_invalid_json_empty_response_and_missing_fields_are_diagnosed():
     class Completion:
-        def __init__(self, content): self.content=content
+        def __init__(self, content, finish_reason='stop'):
+            self.content=content
+            self.finish_reason=finish_reason
         def create(self, **kwargs):
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=self.content))])
+            return SimpleNamespace(
+                choices=[SimpleNamespace(
+                    message=SimpleNamespace(content=self.content),
+                    finish_reason=self.finish_reason,
+                )],
+                usage=SimpleNamespace(
+                    prompt_tokens=21, completion_tokens=8, total_tokens=29
+                ),
+            )
 
-    def factory(content):
-        return lambda **kwargs:SimpleNamespace(chat=SimpleNamespace(completions=Completion(content)))
+    def factory(content, finish_reason='stop'):
+        return lambda **kwargs:SimpleNamespace(
+            chat=SimpleNamespace(completions=Completion(content,finish_reason))
+        )
 
-    for content in (
-        'not-json',
-        '',
-        json.dumps(_payload(evidence_id='metric:not-real')),
-        json.dumps(_payload(evidence_id='')),
-    ):
-        result=answer(sample(),'Pergunta qualquer',api_key='test',client_factory=factory(content))
+    cases=(
+        ('not-json','stop','invalid_json'),
+        ('','stop','empty_response'),
+        (json.dumps({'interpretation':'Falta recomendação.'}),'stop','missing_required_fields'),
+        ('{"interpretation":"texto incompleto"','length','truncated_response'),
+    )
+    for content,finish_reason,reason in cases:
+        result=answer(
+            sample(),'Pergunta qualquer',api_key='test',
+            client_factory=factory(content,finish_reason),
+        )
         assert result['origin']=='Síntese local'
-        assert result['fallback_reason']=='Resposta Gemini incompatível com o contrato.'
+        assert result['diagnostics']['reason']==reason
+        assert result['diagnostics']['finish_reason']==finish_reason
+        assert result['diagnostics']['usage']['total_tokens']==29
+        if content:
+            assert content not in str(result)
+
+
+def test_diagnostics_distinguish_invalid_json_missing_fields_and_truncation():
+    usage=SimpleNamespace(prompt_tokens=5,completion_tokens=9,total_tokens=14)
+    invalid_json=answer(
+        sample(),'Resuma',api_key='test',
+        client_factory=fake_client({'interpretation':'bad'},finish_reason='stop',usage=usage),
+    )
+    assert invalid_json['diagnostics']['reason']=='missing_required_fields'
+    assert invalid_json['diagnostics']['finish_reason']=='stop'
+    assert invalid_json['diagnostics']['usage']=={
+        'prompt_tokens':5,'completion_tokens':9,'total_tokens':14,
+    }
+
+    class Completion:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(
+                    message=SimpleNamespace(content='{"interpretation":"'),
+                    finish_reason='length',
+                )],
+                usage=usage,
+            )
+
+    truncated=answer(
+        sample(),'Resuma',api_key='test',
+        client_factory=lambda **kwargs:SimpleNamespace(
+            chat=SimpleNamespace(completions=Completion())
+        ),
+    )
+    assert truncated['diagnostics']['reason']=='truncated_response'
+    assert truncated['diagnostics']['finish_reason']=='length'
+    assert truncated['diagnostics']['usage']['total_tokens']==14
+
+
+def test_invalid_alert_codes_are_rejected_and_valid_region_codes_are_accepted():
+    snapshot=sample()
+    valid=answer(
+        snapshot,'O que revisar primeiro?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'A região R01 deve ser comparada com o entorno.',
+            'recommendation':'Verifique a continuidade das medições adjacentes.',
+        }),
+    )
+    assert valid['origin']=='Gemini'
+    assert 'R01' in valid['answer']
+
+    invalid=answer(
+        snapshot,'O que revisar primeiro?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'A região R99 deve ser comparada com o entorno.',
+            'recommendation':'Verifique a continuidade das medições adjacentes.',
+        }),
+    )
+    assert invalid['origin']=='Síntese local'
+    assert invalid['diagnostics']['reason']=='invalid_alert_id'
+
+
+def test_alert_validation_does_not_invent_aliases_for_selected_alert_context():
+    evidence={
+        'alerts':[
+            {'id':f'R{index:02d}','label':f'Region {index}'}
+            for index in (*range(1,12),13)
+        ],
+    }
+    assert _generated_text_error('R13 is under review.',evidence) is None
+    assert _generated_text_error('R12 is under review.',evidence)=='invalid_alert_id'
+
+
+def test_numeric_words_and_unvalidated_digits_cannot_enter_generated_prose():
+    for interpretation in (
+        'O erro foi um vírgula quatro três dB.',
+        'A análise abrange dois mil cento e cinco pixels.',
+        'A análise registrou 2105 pixels.',
+    ):
+        response=answer(
+            sample(),'Resuma',api_key='test',
+            client_factory=fake_client({
+                'interpretation':interpretation,
+                'recommendation':'Compare a estimativa com as medições adjacentes.',
+            }),
+        )
+        assert response['origin']=='Síntese local'
+        assert response['diagnostics']['reason']=='numeric_claim'
+
+
+def test_diagnostics_never_include_response_text_or_credentials():
+    secret='do-not-log-this'
+    response=answer(
+        sample(),'Resuma',api_key=secret,
+        client_factory=fake_client({'interpretation':'Conteúdo confidencial'}),
+    )
+    assert response['origin']=='Síntese local'
+    assert secret not in json.dumps(response)
+    assert 'Conteúdo confidencial' not in json.dumps(response)
+    assert response['diagnostics']['reason']=='missing_required_fields'
 
 
 def test_informal_and_typo_questions_map_to_contextual_intents():
@@ -421,7 +603,7 @@ def test_interpolation_ties_are_reported_without_declaring_a_unique_winner():
     evidence={'reference_available':True,'reference_error_metrics':metrics,'model_signals':{}}
     result,ids=_comparison(evidence)
     assert 'OpenCV e interpolação bidirecional empataram no menor MAE' in result
-    assert len(ids)==3
+    assert len(ids)==6
 
 
 def test_selected_alert_outside_first_twelve_is_sent_and_preserved_in_reply():
@@ -439,15 +621,14 @@ def test_selected_alert_outside_first_twelve_is_sent_and_preserved_in_reply():
     response=answer(
         snapshot,'Por que este alerta foi sinalizado?',selected['region_id'],api_key='test',
         client_factory=fake_client({
-            'answer':f"Revise {selected['label']} com apoio dos indicadores.",
-            'evidence_ids':[f"alert:{selected['region_id']}"],
-            'focus_region':selected['region_id'],'limitations':[],
+            'interpretation':'A categoria identificada justifica uma revisão especializada.',
+            'recommendation':'Compare o alerta com as medições adjacentes.',
         },capture),
     )
     request=json.loads(capture['messages'][1]['content'])
-    alert_ids=[alert['id'] for alert in request['evidence']['alerts']]
-    assert len(alert_ids)==12
-    assert selected['region_id'] in alert_ids
+    alert_descriptions=request['qualitative_evidence']['alert_descriptions']
+    assert len(alert_descriptions)==12
+    assert request['qualitative_evidence']['selected_alert_description'] is not None
     assert response['focus_region']==selected['region_id']
     assert selected['label'] in response['answer']
 
@@ -457,14 +638,37 @@ def test_gemini_evidence_values_are_deterministic_for_selected_evidence():
     result=answer(
         snapshot,'Resuma o intervalo',api_key='test',
         client_factory=fake_client({
-            'answer':'A inspeção mantém evidências para revisão especializada.',
-            'evidence_ids':['metric:missing','metric:accepted'],
-            'focus_region':None,'limitations':[],
+            'interpretation':'A inspeção requer confirmação humana antes de qualquer conclusão.',
+            'recommendation':'Compare as estimativas com as medições adjacentes.',
         }),
     )
     assert result['evidence_values']['metric:missing']==4
     assert result['evidence_values']['metric:accepted']==3
     assert all(key in result['evidence_ids'] for key in result['evidence_values'])
+
+
+def test_gemini_cannot_override_deterministic_comparison_or_evidence_values():
+    snapshot=sample()
+    snapshot['reference']=np.ones_like(snapshot['original'])
+    snapshot['experimental_metrics']={
+        'baseline':{'mae':0.4049,'rmse':0.6793,'pixels':4},
+        'model':{'mae':1.4344,'rmse':1.6283,'pixels':4},
+    }
+    response=answer(
+        snapshot,'Qual método foi melhor?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'A diferença observada orienta uma revisão específica deste experimento.',
+            'recommendation':'Considere o resultado somente junto das limitações da referência.',
+        }),
+    )
+    assert response['origin']=='Gemini'
+    assert 'OpenCV apresentou menor MAE' in response['answer']
+    assert 'MAE 0,4049 dB' in response['answer']
+    assert 'RMSE 0,6793 dB' in response['answer']
+    assert 'RMSE 1,6283 dB' in response['answer']
+    assert response['evidence_values']['metric:reference_baseline_rmse']==0.6793
+    assert response['evidence_values']['metric:reference_model_rmse']==1.6283
+    assert response['focus_region'] is None
 
 
 @pytest.mark.parametrize('question',[

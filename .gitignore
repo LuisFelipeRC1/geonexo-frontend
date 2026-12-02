@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .cache/
 .streamlit/secrets.toml
+.env.local
 *.egg-info/
 data/raw/
 data/processed/
