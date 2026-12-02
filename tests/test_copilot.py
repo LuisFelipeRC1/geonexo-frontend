@@ -31,6 +31,7 @@ def test_gemini_contract_and_invalid_response_fallback():
         'evidence_ids':['metric:missing'],'focus_region':snap['candidates'][0]['region_id'],'limitations':[]},capture))
     assert response['origin']=='Gemini' and response['focus_region']==snap['candidates'][0]['region_id']
     assert capture['model']=='gemini-3.1-flash-lite'
+    assert 'não use algarismos' in capture['messages'][0]['content']
     sent=json.loads(capture['messages'][1]['content'])
     assert 'original' not in sent['evidence'] and sent['evidence']['well']=='TATU-22'
     assert 'confidencial' not in capture['messages'][1]['content']
