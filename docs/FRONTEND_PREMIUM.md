@@ -1,12 +1,11 @@
-# Frontend premium — preparação isolada
+# Frontend premium — integração local
 
 ## Status
 
-O frontend React está isolado em `frontend_premium/`, na branch `feat/copilot-insights`. Ele não foi ativado em `app.py` nem substitui o workspace Streamlit atual. A prévia local usa apenas fixtures identificadas e não chama o Gemini, o backend ou serviços externos.
+O React de `frontend_premium/` foi originado da branch `feat/copilot-insights` e integrado ao Streamlit na branch `integration/premium-v2`. `GEONEXO_PREMIUM=1` ativa o componente real; sem essa variável, o workspace Streamlit anterior permanece disponível. A prévia Vite ainda usa apenas fixtures identificadas.
 
-- Prévia: <http://127.0.0.1:8504>
-- Original Lovable, usado para comparação: <http://127.0.0.1:5175>
-- A aplicação e o backend existentes nas portas 8503 e 8003 não são alterados por este frontend.
+- Integração local: <http://127.0.0.1:8505> (frontend) e <http://127.0.0.1:8005> (API de verificação).
+- A aplicação e o backend anteriores nas portas 8503 e 8003 continuam independentes.
 - Custo de infraestrutura: R$ 0,00.
 
 ## Arquitetura e arquivos
@@ -107,7 +106,7 @@ Validações executadas:
 | Incerteza | ![Incerteza original](./screenshots/frontend-premium/original-uncertainty.png) | ![Incerteza na prévia](./screenshots/frontend-premium/preview-uncertainty.png) |
 | Produtividade | ![Produtividade original](./screenshots/frontend-premium/original-productivity.png) | ![Produtividade na prévia](./screenshots/frontend-premium/preview-productivity.png) |
 
-## HANDOFF PARA O CODEX
+## Handoff original do protótipo (concluído nesta branch)
 
 1. **Transportar resultados v2.** Em `mvp_workspace.py`, estender a montagem em `_current(ctx)` e, conforme o contrato científico final, a origem dos resultados em `_run_analysis(ctx)`. Complementar o snapshot serializável produzido por `analysis_record.create_snapshot(...)` sem substituir o snapshot científico usado pelos exportadores. Incluir campos v2 opcionais e `analysis_id` estável; converter matrizes/imagens antes de chamar o componente.
 2. **Conectar ao Streamlit.** Usar o wrapper `frontend_premium/streamlit_component/__init__.py::geonexo_premium` a partir do ponto de integração em `mvp_workspace.run()` após `toolbar()` e `_current(ctx)`. Passar listas de poços/arquivos/intervalos, snapshot seguro e estados `processing`/`error`. A entrada `app.py` chama atualmente `mvp_workspace.run()` e pode permanecer como ponto de ativação/rollback.
@@ -118,4 +117,16 @@ Validações executadas:
 7. **Ativar o frontend.** Implementar despacho e deduplicação de eventos no host Streamlit e introduzir o componente como opção no fluxo de `mvp_workspace.run()`. Manter React como apresentação e Python como fonte da verdade; não alterar `runtime.py`, motor, pin do backend ou configuração de pesos para ativá-lo.
 8. **Rollback.** Preservar o fluxo atual de tabs em `mvp_workspace.run()` como caminho de fallback e tornar a seleção do componente reversível no próprio ponto de integração. Se o bundle ou o contrato falhar, voltar ao fluxo existente sem remover o wrapper ou os artefatos do preview.
 
-Até esse handoff, o wrapper, eventos, estados Copilot e importação/exportação são preparação, não integração funcional. A prévia em 8504 não altera nem substitui o app atualmente usado para validação.
+Os oito itens acima descrevem o handoff recebido. A implementação e os testes de navegador da integração estão registrados na seção seguinte; a prévia em 8504 permanece separada do app integrado em 8505.
+
+## Integração científica local — 2026-12-02
+
+Na branch `integration/premium-v2`, `GEONEXO_PREMIUM=1` ativa o host `premium_workspace.py`; sem essa variável, `app.py` mantém o workspace Streamlit anterior. O componente compilado usa `premium_bridge.py` para receber imagens PNG do intervalo real, métricas do motor, máscaras e candidatos à revisão. O bundle de produção não importa `demoFixture.ts`; a prévia Vite continua separada e rotulada como simulação.
+
+O motor está fixado no commit backend `b7ab4596d19d48ca76611b3e4e957b0f1f951620`. `runtime.py` exige explicitamente repositório, revisão, nome dos pesos e metadados compatíveis; a identidade dos caches de análise inclui a revisão resolvida e o arquivo dos pesos. `GEONEXO_MODEL_PATH` permite montar localmente o bundle entregue enquanto o upload Hugging Face permanece bloqueado por HTTP 401. O padrão segue v1; `GEONEXO_MODEL_FILENAME=geonexo_unet_v2.pt` seleciona v2. Os presets vêm do JSON do bundle, sem valores inventados no React.
+
+O snapshot Python usado por relatórios e Copilot transporta `risk_db`, `reconstruction_class`, `high_risk_mask`, `acquisition_suspect_mask`, `recommended_thresholds` e métricas da interpolação. O componente recebe uma versão serializável desse mesmo snapshot; ele não calcula inferência ou erro. MAE/RMSE aparecem apenas em experimento com referência. Arquivo próprio aciona a proteção de privacidade já existente no Copilot e usa síntese local. Eventos do React têm IDs únicos, são deduplicados pelo host e operações sobre análise existente exigem `analysis_id` e contexto compatíveis. Notas e estado de revisão ficam na sessão Python; exportações existentes geram PDF, CSV, JSON, NPZ e PNG do intervalo ativo.
+
+O Docker local usa wheel Linux CPU oficial do PyTorch 2.15.0+cpu, obtida por HTTPS no host e verificada por SHA-256 (`0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3`). `build_docker.ps1` baixa a wheel quando ausente, executa o build React e constrói a imagem. O arquivo fica ignorado pelo Git. Essa etapa é necessária porque o download TLS da wheel falhou dentro do container nesta máquina; nenhuma verificação TLS foi desativada. O bundle React estático entra na imagem, sem servidor Node em produção.
+
+Validação integrada: backend 49 testes aprovados e 1 ignorado; frontend Python 85 aprovados, React 15 aprovados, typecheck e ambos os builds aprovados. O teste Edge contra `8505` percorreu as três telas, imagem medida, lacuna natural, simulação com referência, revisão, relatório, políticas e uma resposta real do Groq; não registrou erros graves no console. Os indicadores no snapshot vieram do bundle local v2, e o teste da ponte confirmou `risk_db`, classes, máscaras, presets e ausência de métricas indevidas para lacuna natural. O protocolo amplo BOTOROSA-47 de 506.924 pixels consta somente no artefato do JV; não foi reproduzido nesta máquina. O bundle v2 ainda não está no Hugging Face: o container usa a revisão local content-addressed `local-sha256-3f1d8db0c0813059884eebad46c9b626409510b9173e9a350f72767622c21df2`. A publicação pública e o merge na `main` aguardam aprovação; a credencial Hugging Face de escrita continua pendente.

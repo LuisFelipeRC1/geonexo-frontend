@@ -21,7 +21,6 @@ import {
   X,
 } from "lucide-react";
 import { createUIEvent } from "./adapters";
-import { DEMO_WELLS } from "./demoFixture";
 import type {
   AnalysisMode,
   AnalysisImageKey,
@@ -55,6 +54,7 @@ interface SelectOption {
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
+  missing: "Dados ausentes · candidato à revisão",
   acquisition_suspect: "Aquisição · candidata à revisão",
   reconstruction_risk: "Reconstrução · candidata à revisão",
   local_deviation: "Desvio local · candidato à revisão",
@@ -156,7 +156,17 @@ function modelName(snapshot: AnalysisSnapshot | null): string {
 }
 
 function getCandidateLabel(candidate: ReviewCandidate): string {
-  return candidate.title ?? candidate.label ?? CATEGORY_LABELS[candidate.category ?? ""] ?? "Candidata à revisão";
+  if (candidate.title) return candidate.title;
+  if (candidate.label && !/^R\d+$/i.test(candidate.label)) return candidate.label;
+  return CATEGORY_LABELS[candidate.category ?? ""] ?? "Candidata à revisão";
+}
+
+function candidateDisplayId(candidate: ReviewCandidate): string {
+  return candidate.label && /^R\d+$/i.test(candidate.label)
+    ? candidate.label
+    : typeof candidate.region_id === "number"
+      ? String(candidate.region_id).padStart(2, "0")
+      : String(candidate.region_id).slice(0, 6);
 }
 
 function candidateId(candidate: ReviewCandidate | undefined): string | null {
@@ -396,12 +406,12 @@ function AcousticView({
                     candidateId(candidate) === selectedId ? "selected" : ""
                   }`}
                   key={String(candidate.region_id)}
-                  style={{ top: `${candidate.plot_position_pct}%` }}
-                  aria-label={`Selecionar região ${candidate.region_id}`}
+                  style={{ top: `calc(20px + (100% - 20px) * ${(30 + 2.8 * candidate.plot_position_pct) / 360})` }}
+                  aria-label={`Selecionar região ${candidateDisplayId(candidate)}`}
                   onClick={() => onSelect(String(candidate.region_id))}
                   type="button"
                 >
-                  <span>{String(candidate.region_id).padStart(2, "0")}</span>
+                  <span>{candidateDisplayId(candidate)}</span>
                 </button>
               ) : null,
             )}
@@ -535,6 +545,7 @@ function ScientificScreen({
     snapshot?.reference_available ??
     Boolean(snapshot?.reference !== undefined && snapshot.reference !== null);
   const referenceAvailable = mode === "simulated_gap" && hasReference;
+  const pendingReconstruction = mode !== "complete" && snapshot?.reconstruction_performed === false;
   const metricSource = snapshot?.reference_metrics ?? snapshot?.experimental_metrics ?? {};
   const modelMetrics = metricSource.model;
   const opencvMetrics = metricSource.opencv ?? metricSource.baseline;
@@ -556,7 +567,12 @@ function ScientificScreen({
         { title: "Método OpenCV", image: "opencv", state: "Baseline" },
         { title: "Modelo ativo", image: "model", state: "Estimativa" },
       ];
-  const visibleCards = !uncertainty && mode === "complete" ? cards.slice(0, 1) : cards;
+  if (!uncertainty && snapshot?.images?.interpolation && mode !== "complete") {
+    cards.splice(3, 0, { title: "Interpolação bidirecional", image: "interpolation", state: "Comparação" });
+  }
+  const visibleCards = mode === "complete" || pendingReconstruction
+    ? [{ title: "Imagem medida", image: "original" as AnalysisImageKey, state: "Medições" }]
+    : cards;
   const policyOptions = snapshot?.review_policies?.map((policy) => ({
     value: policy.id,
     label: policy.label,
@@ -582,17 +598,32 @@ function ScientificScreen({
       {snapshot ? (
         <>
           <MetricsSummary snapshot={snapshot} mode={mode} demo={demo} />
+          {mode === "complete" && (
+            <div className="scientific-caveat">
+              <Info aria-hidden="true" />
+              <p>Imagem completa neste intervalo. Não há reconstrução nem indicador de incerteza para avaliar; investigue as regiões candidatas na estação de revisão.</p>
+            </div>
+          )}
+          {pendingReconstruction && (
+            <div className="scientific-caveat">
+              <Info aria-hidden="true" />
+              <p>Há dados ausentes ou uma simulação selecionada. Execute a reconstrução para comparar as estimativas e identificar posições mantidas em aberto.</p>
+              <button type="button" className="button button-primary" onClick={() => onEvent("run_analysis", {})}>
+                Executar reconstrução
+              </button>
+            </div>
+          )}
           <div className="science-controls">
             <span>
               <ScanLine aria-hidden="true" />
               Visualização sincronizada
             </span>
             <div>
-              {demo && (
+              {(
                 <label className="control-label">
-                  Modo demonstrativo
+                  Tipo de análise
                   <SelectField
-                    label="Modo de análise demonstrativo"
+                    label="Tipo de análise"
                     value={mode}
                     options={modeOptions}
                     onChange={(value) =>
@@ -601,7 +632,7 @@ function ScientificScreen({
                   />
                 </label>
               )}
-              {uncertainty && policyOptions.length > 0 && (
+              {uncertainty && !pendingReconstruction && mode !== "complete" && policyOptions.length > 0 && (
                 <label className="control-label">
                   Política de revisão
                   <SelectField
@@ -625,11 +656,14 @@ function ScientificScreen({
             {visibleCards.map((card, index) => {
               const isModelCard = card.image === "model";
               const isBaselineCard = card.image === "opencv";
+              const isInterpolationCard = card.image === "interpolation";
               const methodMetrics = isModelCard
                 ? modelMetrics
                 : isBaselineCard
                   ? opencvMetrics
-                  : undefined;
+                  : isInterpolationCard
+                    ? metricSource.interpolation
+                    : undefined;
               const canShowErrors = !uncertainty && referenceAvailable && Boolean(methodMetrics);
               const hasRisk = uncertainty && Boolean(snapshot.risk_summary);
               return (
@@ -705,7 +739,7 @@ function ScientificScreen({
               );
             })}
           </div>
-          {!referenceAvailable && (
+          {!referenceAvailable && mode !== "complete" && !pendingReconstruction && (
             <div className="scientific-caveat">
               <Info aria-hidden="true" />
               <p>
@@ -752,7 +786,7 @@ function EvidenceValues({ response }: { response: CopilotResponse }) {
 }
 
 function responseOrigin(response: CopilotResponse): string {
-  return response.origin === "Gemini" ? "Gemini" : "Síntese local";
+  return response.origin === "Groq" || response.origin === "Gemini" ? response.origin : "Síntese local";
 }
 
 function safeDiagnostics(response: CopilotResponse): string[] {
@@ -798,7 +832,7 @@ function CopilotPanel({
     { value: "empty", label: "Sem resposta · simulação" },
   ];
   const stateLabel = processing
-    ? "Gemini processando"
+    ? "Copilot processando"
     : response
       ? responseOrigin(response)
       : error
@@ -814,7 +848,7 @@ function CopilotPanel({
             }[previewState]
           : messages.length
             ? "Aguardando resposta do Python"
-            : "Aguardando análise";
+            : snapshot ? "Pronto para pergunta" : "Aguardando análise";
   const visibleRegion = candidates.find((candidate) => String(candidate.region_id) === selected);
 
   useEffect(() => {
@@ -851,7 +885,7 @@ function CopilotPanel({
         <MessageSquareText aria-hidden="true" />
         <span>
           Conectado à região{" "}
-          <strong>{visibleRegion ? String(visibleRegion.region_id).padStart(2, "0") : "—"}</strong>
+          <strong>{visibleRegion ? candidateDisplayId(visibleRegion) : "—"}</strong>
         </span>
         <span className="context-count">{candidates.length || 0} regiões</span>
       </div>
@@ -927,7 +961,7 @@ function CopilotPanel({
               <p className="response-limitations">{response.limitations.join(" ")}</p>
             ) : null}
             {response.fallback_reason && (
-              <p className="response-limitations">Gemini indisponível; exibida síntese local.</p>
+              <p className="response-limitations">Provedor configurado indisponível; exibida síntese local.</p>
             )}
             {safeDiagnostics(response).length > 0 && (
               <details className="response-diagnostics">
@@ -959,7 +993,7 @@ function CopilotPanel({
         {!response && !error && (processing || previewState === "processing") && (
           <div className="copilot-state" role="status">
             <Activity aria-hidden="true" />
-            Gemini processando; os insights determinísticos continuam disponíveis.
+            Copilot processando; os insights determinísticos continuam disponíveis.
           </div>
         )}
         {!response && !error && demo && previewState === "gemini" && (
@@ -1175,7 +1209,7 @@ function ProductivityScreen({
               </div>
               <AcousticView
                 snapshot={snapshot}
-                imageKey={showDeviation ? "deviation" : "reviewed"}
+                imageKey={showDeviation ? "deviation" : snapshot.images?.reviewed ? "reviewed" : "original"}
                 selectedId={selected}
                 onSelect={onSelect}
               />
@@ -1214,7 +1248,7 @@ function ProductivityScreen({
                         onClick={() => onSelect(id)}
                         type="button"
                       >
-                        <span className="region-number">{id.padStart(2, "0")}</span>
+                        <span className="region-number">{candidateDisplayId(candidate)}</span>
                         <span className="queue-text">
                           <strong>{getCandidateLabel(candidate)}</strong>
                           <span>
@@ -1244,7 +1278,7 @@ function ProductivityScreen({
                     <span className="priority-badge">{current.priority ?? "Prioridade não informada"}</span>
                   </div>
                   <h2>
-                    <span>{String(current.region_id).padStart(2, "0")}</span>
+                    <span>{candidateDisplayId(current)}</span>
                     {getCandidateLabel(current)}
                   </h2>
                   <div className="region-depth">
@@ -1366,7 +1400,7 @@ export function App({
 }: AppProps) {
   const demo = mode === "preview";
   const [screen, setScreen] = useState<Screen>("productivity");
-  const [well, setWell] = useState(snapshot?.well_id ?? (demo ? DEMO_WELLS[0] : ""));
+  const [well, setWell] = useState(snapshot?.well_id ?? wellOptions?.[0] ?? "");
   const [file, setFile] = useState(snapshot?.source_file ?? "");
   const [interval, setInterval] = useState<Interval | undefined>(snapshot?.interval);
   const [selected, setSelected] = useState<string | null>(
@@ -1383,7 +1417,7 @@ export function App({
         ...new Set(
           wellOptions ??
             snapshot?.available_wells ??
-            (demo ? [...DEMO_WELLS] : snapshot ? [snapshot.well_id] : []),
+            (snapshot ? [snapshot.well_id] : []),
         ),
       ],
     [demo, snapshot?.available_wells, snapshot?.well_id, wellOptions],
@@ -1437,8 +1471,13 @@ export function App({
 
   useEffect(() => {
     setSelected(candidateId(activeSnapshot?.candidates?.[0]));
-    setStatuses({});
-    setNotes({});
+    setStatuses(Object.fromEntries((activeSnapshot?.candidates ?? []).map((candidate) => [
+      String(candidate.region_id),
+      candidate.review_state === "Revisado" ? "approved" : candidate.review_state === "Em aberto" ? "open" : "pending",
+    ])));
+    setNotes(Object.fromEntries((activeSnapshot?.candidates ?? []).map((candidate) => [
+      String(candidate.region_id), candidate.observation ?? "",
+    ])));
     setModeOverride(null);
   }, [contextKey]);
 
@@ -1527,7 +1566,7 @@ export function App({
         uncertainty={screen === "uncertainty"}
         mode={currentMode}
         onEvent={(type, payload) => {
-          if (type === "run_analysis" && demo && payload.analysis_mode) {
+          if (type === "run_analysis" && payload.analysis_mode) {
             setModeOverride(payload.analysis_mode as AnalysisMode);
           }
           send(type, payload, contextKey, type === "run_analysis" ? null : undefined);

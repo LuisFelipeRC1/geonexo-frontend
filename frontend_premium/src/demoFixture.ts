@@ -6,6 +6,7 @@ export const demoSnapshot: AnalysisSnapshot = {
   analysis_id: "lovable-preview-only",
   well_id: "GNX-07",
   well_name: "GNX-07",
+  available_wells: [...DEMO_WELLS],
   source_file: "lovable-demo-fixture.csv",
   available_files: ["lovable-demo-fixture.csv"],
   interval: { from: 2440, to: 2490, unit: "m" },

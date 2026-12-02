@@ -1,5 +1,5 @@
 export type AnalysisMode = "complete" | "simulated_gap" | "natural_gap";
-export type CopilotOrigin = "Gemini" | "Síntese local";
+export type CopilotOrigin = "Groq" | "Gemini" | "Síntese local";
 export type ReviewState = "pending" | "approved" | "open";
 
 export interface Interval {
@@ -44,6 +44,8 @@ export interface ReviewCandidate {
   score?: number;
   evidence?: string;
   limitations?: string[];
+  review_state?: string;
+  observation?: string;
 }
 
 export interface CopilotFinding {
@@ -68,13 +70,14 @@ export interface CopilotResponse {
   limitations?: string[];
   origin: CopilotOrigin;
   fallback_reason?: string;
-  diagnostics?: Record<string, string | number | boolean | null>;
+  diagnostics?: Record<string, unknown>;
 }
 
 export type AnalysisImageKey =
   | "original"
   | "incomplete"
   | "opencv"
+  | "interpolation"
   | "model"
   | "raw"
   | "reviewed"

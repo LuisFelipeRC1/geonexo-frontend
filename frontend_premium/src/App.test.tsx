@@ -286,7 +286,7 @@ describe("premium frontend preview and contracts", () => {
     render(<App snapshot={withFallback} mode="streamlit" />);
 
     expect(screen.getAllByText("Síntese local")).toHaveLength(2);
-    expect(screen.getByText("Gemini indisponível; exibida síntese local.")).toBeTruthy();
+    expect(screen.getByText("Provedor configurado indisponível; exibida síntese local.")).toBeTruthy();
     expect(screen.getByText(/failure_category: http_503/)).toBeTruthy();
     expect(screen.queryByText("must-not-render")).toBeNull();
   });

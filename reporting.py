@@ -16,6 +16,8 @@ def image_png(snapshot,key='reconstruction',overlay=False):
     palette=np.array([[int(float(c)) for c in color[4:-1].split(',')] for color in colors],dtype=np.uint8)
     normalized=np.clip((np.nan_to_num(matrix,nan=low)-low)/max(high-low,1e-9),0,1)
     pixels=palette[(normalized*255).astype(int)];pixels[~finite]=[37,59,55]
+    if overlay and snapshot.get('high_risk_mask') is not None:
+        pixels[np.asarray(snapshot['high_risk_mask'],bool)]=[215,103,62]
     if overlay:pixels[snapshot['abstained_mask']]=[229,173,80]
     plot=Image.fromarray(pixels).resize((800,280),Image.Resampling.NEAREST)
     canvas=Image.new('RGB',(960,360),'white');canvas.paste(plot,(80,30));draw=ImageDraw.Draw(canvas)
@@ -74,7 +76,8 @@ def report_pdf(snapshot,notes,copilot=None):
     experimental=snapshot.get('experimental_metrics')
     if experimental:
         story.append(p('Validação experimental · referência artificial','Heading2'))
-        for key,name in [('baseline','OpenCV'),('model','CNN v1')]:
+        model_name='U-Net v2' if model.get('model_id')=='geonexo-unet-v2' else 'CNN v1'
+        for key,name in [('baseline','OpenCV'),('interpolation','Interpolação bidirecional'),('model',model_name)]:
             scores=experimental.get(key)
             if scores:
                 story.append(p(f"{name}: MAE {scores['mae']:.4f}; RMSE {scores['rmse']:.4f} {snapshot.get('value_unit','dB')}; pixels {scores.get('pixels','não informado')}"))
@@ -85,7 +88,7 @@ def report_pdf(snapshot,notes,copilot=None):
     if snapshot['reconstruction_performed']:panels.append(('reconstruction','Saída após política de revisão',True))
     for key,title,overlay in panels:
         story.extend([p(title,'Heading2'),PDFImage(io.BytesIO(image_png(snapshot,key,overlay)),width=174*mm,height=65.25*mm)])
-    story.append(p('Cores: AMP em '+snapshot.get('value_unit','dB')+', escala compartilhada. Fundo escuro: sem valor. Âmbar: estimativa retirada para revisão. Profundidade na unidade da fonte; horizontal em índices, não graus.'))
+    story.append(p('Cores: AMP em '+snapshot.get('value_unit','dB')+', escala compartilhada. Fundo escuro: sem valor. Laranja: estimativa de risco alto mantida (v2). Âmbar: estimativa retirada para revisão. Profundidade na unidade da fonte; horizontal em índices, não graus.'))
     story.append(p('Limitações metodológicas','Heading2'));story.append(p(snapshot['limitations']))
     if copilot and copilot.get('text'):
         story.extend([p('Parecer assistido revisado','Heading2'),p('Origem: '+copilot.get('origin','Não informada')),

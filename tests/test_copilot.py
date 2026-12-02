@@ -677,6 +677,26 @@ def test_gemini_cannot_override_deterministic_comparison_or_evidence_values():
     assert response['focus_region'] is None
 
 
+def test_groq_rejects_false_claim_that_only_one_of_three_methods_is_comparable(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    snapshot=sample()
+    snapshot['reference']=np.ones_like(snapshot['original'])
+    snapshot['experimental_metrics']={
+        'baseline':{'mae':0.4049,'rmse':0.6793,'pixels':4},
+        'model':{'mae':0.3767,'rmse':0.5930,'pixels':4},
+        'interpolation':{'mae':0.3728,'rmse':0.5683,'pixels':4},
+    }
+    response=answer(snapshot,'Compare os métodos neste experimento',api_key='test',
+                    client_factory=fake_client({
+                        'interpretation':'Apenas a interpolação bidirecional possui métrica comparável; os demais não têm comparação válida.',
+                        'recommendation':'Revise as medições adjacentes.',
+                    }))
+    assert response['origin']=='Síntese local'
+    assert response['diagnostics']['reason']=='method_comparability_mismatch'
+    assert 'interpolação bidirecional apresentou menor MAE' in response['answer']
+    assert 'Apenas a interpolação' not in response['answer']
+
+
 @pytest.mark.parametrize('question',[
     'Qual alerta devo revisar primeiro?',
     'Tem algum alerta pra olhar antes?',

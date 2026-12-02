@@ -455,7 +455,7 @@ nav a.active {
 }
 .review-workspace {
   display: grid;
-  grid-template-columns: minmax(245px, 0.85fr) minmax(365px, 1.4fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(450px, 1.5fr) minmax(340px, 1fr) minmax(300px, 0.9fr);
   gap: 19px;
   align-items: start;
 }
@@ -1249,7 +1249,7 @@ nav a.active {
 }
 .science-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .scientific-panel {
@@ -1470,7 +1470,7 @@ main {
     padding-right: 22px;
   }
   .review-workspace {
-    grid-template-columns: minmax(220px, 0.8fr) minmax(335px, 1.2fr);
+    grid-template-columns: minmax(350px, 1.2fr) minmax(335px, 1fr);
   }
   .copilot-panel {
     grid-column: 1/-1;
@@ -2076,6 +2076,22 @@ main {
 .science-grid .acoustic-image {
   min-height: 0;
 }
+.review-image-panel .acoustic-frame,
+.science-grid .acoustic-frame {
+  height: auto;
+  min-height: 0;
+}
+.acoustic-image img {
+  display: block;
+  height: auto;
+  background: white;
+}
+.region-marker {
+  left: 8.333%;
+  width: 83.333%;
+  height: 12px;
+  transform: translateY(-50%);
+}
 .image-metrics {
   flex-wrap: wrap;
 }
@@ -2501,4 +2517,9 @@ main {
     padding: 0 7px;
     font-size: 9px;
   }
+}
+.review-image-panel .acoustic-frame,
+.science-grid .acoustic-frame {
+  height: auto;
+  min-height: 0;
 }

@@ -1,6 +1,7 @@
 """GeoNexo Streamlit entry point: three-tab inspection workspace."""
 
 import streamlit as st
+import os
 
 st.set_page_config(
     page_title='GeoNexo · Inspeção acústica',
@@ -9,6 +10,9 @@ st.set_page_config(
     initial_sidebar_state='collapsed',
 )
 
-from mvp_workspace import run  # noqa: E402
+if os.getenv('GEONEXO_PREMIUM')=='1':
+    from premium_workspace import run  # noqa: E402
+else:
+    from mvp_workspace import run  # noqa: E402
 
 run()

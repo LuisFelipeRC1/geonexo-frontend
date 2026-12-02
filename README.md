@@ -47,3 +47,16 @@ docker run -d --name geonexo-frontend-local -p 127.0.0.1:8501:8501 geonexo-front
 ```
 
 Streamlit Community Cloud: `LuisFelipeRC1/geonexo-frontend`, branch `main`, entrada `app.py`. [Resultados e escopo dos testes](VALIDATION.md). A equipe ainda precisa definir a licença do código antes de distribuição comercial. [Intervenções humanas](PENDENCIAS_USUARIO.md).
+
+## Integração premium/v2 em validação local
+
+A branch `integration/premium-v2` preserva a `main` pública. `GEONEXO_PREMIUM=1` ativa as três telas React; sem a variável, o Streamlit anterior continua disponível. O modelo padrão permanece v1. Para o bundle v2 entregue, configure explicitamente `GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models`, `GEONEXO_MODEL_FILENAME=geonexo_unet_v2.pt` e uma revisão imutável do Hub após o upload. Enquanto a publicação v2 estiver bloqueada por HTTP 401, o Docker local monta os três arquivos em `/models` e usa `GEONEXO_MODEL_PATH=/models/geonexo_unet_v2.pt`. O runtime verifica metadados e carrega pesos com `weights_only=True` no motor.
+
+Em Windows PowerShell, na raiz deste repositório:
+
+```powershell
+.\build_docker.ps1
+docker run -d --name geonexo-integrated-frontend -p 127.0.0.1:8505:8501 --env-file .env.local --mount "type=bind,source=$((Resolve-Path ..\geonexo-backend\models).Path),target=/models,readonly" -e GEONEXO_PREMIUM=1 -e GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models -e GEONEXO_MODEL_REVISION=local-sha256-3f1d8db0c0813059884eebad46c9b626409510b9173e9a350f72767622c21df2 -e GEONEXO_MODEL_FILENAME=geonexo_unet_v2.pt -e GEONEXO_MODEL_PATH=/models/geonexo_unet_v2.pt -e COPILOT_PROVIDER=groq geonexo-frontend-premium:local
+```
+
+O script baixa a wheel oficial Linux CPU do PyTorch por HTTPS para `docker_wheels/` (ignorada pelo Git), confere SHA-256, compila o React e monta a imagem. Nenhuma credencial entra na imagem. A `.env.local` precisa permanecer local e conter as chaves dos provedores; se o Groq estiver indisponível, o Copilot usa a síntese local sem chamar Gemini automaticamente. O backend opcional de verificação em `http://127.0.0.1:8005` usa o mesmo bundle local; o frontend funciona sem chamá-lo. [Contrato e validações da integração](docs/FRONTEND_PREMIUM.md).

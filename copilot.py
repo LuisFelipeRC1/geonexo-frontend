@@ -1046,6 +1046,15 @@ _UNSUPPORTED_GEOLOGICAL_TERMS = frozenset(
 def _scientific_text_error(text, evidence, intent, selected_alert_id):
     normalized = _normalize(text)
     words = set(normalized.split())
+    if intent == "comparison":
+        metrics = evidence.get("reference_error_metrics") or {}
+        comparable = [scores for scores in metrics.values() if isinstance(scores, dict) and
+                      isinstance(scores.get("mae"), (int, float)) and scores.get("pixels")]
+        if len(comparable) >= 2 and len({item["pixels"] for item in comparable}) == 1:
+            exclusive = re.search(r"\b(?:apenas|somente|unico)\b.{0,100}\b(?:metrica|comparavel|comparacao)\b", normalized)
+            denies_others = re.search(r"\bdemais\b.{0,40}\b(?:nao|sem)\b.{0,40}\b(?:comparacao|metrica)\b", normalized)
+            if exclusive or denies_others:
+                return "method_comparability_mismatch"
     if words & _UNSUPPORTED_GEOLOGICAL_TERMS or any(
         phrase in normalized
         for phrase in ("falha geologica", "formacao geologica", "camada geologica")
@@ -1098,6 +1107,7 @@ _RESPONSE_FAILURES = {
     "numeric_claim": "Resposta Gemini incluiu números que devem ser fornecidos pelo Python.",
     "unsupported_geological_claim": "Resposta Gemini inferiu uma causa ou diagnóstico geológico não medido.",
     "unsupported_reliability_claim": "Resposta Gemini afirmou precisão ou confiabilidade sem validação suficiente.",
+    "method_comparability_mismatch": "Resposta do provedor contradisse as métricas comparáveis calculadas em Python.",
     "alert_category_mismatch": "Resposta Gemini contradisse a categoria determinada pelo Python para a região priorizada.",
 }
 

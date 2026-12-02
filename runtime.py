@@ -18,34 +18,53 @@ def cached_well(well_id,natural=False):
     return load_demo_catalog(cache,well_id)[well_id]
 
 @st.cache_resource(ttl=1800,show_spinner=False)
-def cached_model(repo,revision,token):
+def cached_model(repo,revision,token,weights_filename='geonexo_cnn_v1.pt',model_path=None):
     import torch
     from geonexo.model import load_model
     from geonexo.model_hub import download_model_bundle
     torch.set_num_threads(1)
-    bundle=download_model_bundle(repo,revision=revision,token=token,cache_dir=os.getenv('HF_HOME'))
-    model=load_model(bundle.weights_path,architecture=bundle.metadata.get('architecture','unknown'))
-    return model,bundle.metadata,bundle.commit_sha,threading.Lock()
+    if model_path:
+        import json
+        path=Path(model_path)
+        if path.name!=weights_filename:
+            raise ValueError('Nome dos pesos locais não corresponde ao modelo configurado')
+        metadata=json.loads(path.with_suffix('.metadata.json').read_text(encoding='utf-8'))
+        import hashlib
+        sha=hashlib.sha256(path.read_bytes()).hexdigest()
+        weights_path=path
+    else:
+        bundle=download_model_bundle(repo,weights_filename=weights_filename,revision=revision,token=token,cache_dir=os.getenv('HF_HOME'))
+        metadata=bundle.metadata;sha=bundle.commit_sha;weights_path=bundle.weights_path
+    expected='geonexo-unet-v2' if weights_filename=='geonexo_unet_v2.pt' else 'geonexo-cnn-v1'
+    actual=metadata.get('model_id') or str(metadata.get('artifact_version','')).removesuffix('.0.0')
+    if actual!=expected:
+        raise ValueError('Metadados incompatíveis com o arquivo de pesos selecionado')
+    model=load_model(weights_path,architecture=metadata.get('architecture','unknown'))
+    return model,metadata,sha,threading.Lock()
 
 
 def model_config():
     try:secrets=dict(st.secrets)
     except StreamlitSecretNotFoundError:secrets={}
     repo,rev,token=resolve_model_config(secrets)
-    return repo,st.session_state.get('model_revision',rev),token
+    filename=secrets.get('GEONEXO_MODEL_FILENAME') or os.getenv('GEONEXO_MODEL_FILENAME','geonexo_cnn_v1.pt')
+    if filename not in ('geonexo_cnn_v1.pt','geonexo_unet_v2.pt'):
+        raise ValueError('GEONEXO_MODEL_FILENAME inválido')
+    model_path=secrets.get('GEONEXO_MODEL_PATH') or os.getenv('GEONEXO_MODEL_PATH')
+    return repo,st.session_state.get('model_revision',rev),token,filename,model_path
 
 
 def active_model():
     return cached_model(*model_config())
 
 @st.cache_data(ttl=1800,max_entries=8,show_spinner=False)
-def cached_raw(sha,well_id,natural,start,count,_well,_model,_lock):
+def cached_raw(sha,weights_filename,well_id,natural,start,count,_well,_model,_lock):
     from geonexo.service import analyze_interval
     with _lock:
         return analyze_interval(_well,_model,_well.depth[start:start+count],_well.values[start:start+count],start,1e9)
 
 @st.cache_data(ttl=1800,max_entries=8,show_spinner=False)
-def cached_lab(sha,well_id,start,count,kind,fraction,seed,_well,_model,_lock):
+def cached_lab(sha,weights_filename,well_id,start,count,kind,fraction,seed,_well,_model,_lock):
     from geonexo.service import evaluate_interval
     with _lock:
         return evaluate_interval(_well,_model,_well.depth[start:start+count],_well.values[start:start+count],start,kind,fraction,seed)
