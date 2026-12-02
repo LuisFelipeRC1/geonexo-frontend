@@ -16,7 +16,7 @@ from analysis_record import create_snapshot, metadata_json, candidates_csv, matr
 from copilot import answer as copilot_answer, local_answer, local_evidence
 from reporting import report_pdf, image_png
 from runtime import active_model, cached_lab, cached_raw, cached_well, model_config
-from ui_common import PLOT_CONFIG, MASKS, CATEGORIES, LIMITATIONS
+from ui_common import PLOT_CONFIG, MASKS, category_label
 from ui_validation import display_metrics
 
 TABS=('Reconstrução','Incerteza','Produtividade')
@@ -231,6 +231,9 @@ def _current(ctx):
     if saved and saved['lab']:
         snapshot['experimental_metrics']=saved['lab']['metrics']
         snapshot['reference']=np.asarray(saved['lab']['reference'],float).copy()
+        for candidate in snapshot['candidates']:
+            if candidate['category']=='missing':
+                candidate['message']='Valor ocultado artificialmente para validação; o original verdadeiro foi guardado.'
     st.session_state.setdefault('mvp_context_analysis',{}).setdefault(ctx['key'],set()).add(snapshot['analysis_id'])
     return snapshot,saved,reviewed
 
@@ -344,7 +347,7 @@ def productivity(ctx,snapshot,saved):
         ids=[c['region_id'] for c in candidates]
         pending=st.session_state.pop('mvp_pending_region',None)
         if pending in ids:st.session_state['mvp_region-'+ctx['key']]=pending
-        selected=st.selectbox('Fila de revisão',ids,key='mvp_region-'+ctx['key'],format_func=lambda rid:next(f"{c['label']} · {CATEGORIES[c['category']]} · DEPTH {c['depth_from']:.5f}" for c in candidates if c['region_id']==rid))
+        selected=st.selectbox('Fila de revisão',ids,key='mvp_region-'+ctx['key'],format_func=lambda rid:next(f"{c['label']} · {category_label(snapshot,c['category'])} · DEPTH {c['depth_from']:.5f}" for c in candidates if c['region_id']==rid))
         region=next(c for c in candidates if c['region_id']==selected)
         focus=region if st.session_state.get('mvp_focus')==selected else None
         if st.button('Localizar região na imagem'):st.session_state['mvp_focus']=selected;st.rerun()
@@ -357,7 +360,7 @@ def productivity(ctx,snapshot,saved):
     with left:
         st.subheader('Fila de revisão')
         if region:
-            st.write(f"**{region['label']} · {CATEGORIES[region['category']]}** — {region['message']}")
+            st.write(f"**{region['label']} · {category_label(snapshot,region['category'])}** — {region['message']}")
             prior=notes.get(region['region_id'],{})
             with st.form('mvp-note-'+ctx['key']+'-'+region['region_id']):
                 status=st.checkbox('Marcar como revisada',prior.get('status')=='Revisado')
@@ -444,7 +447,7 @@ def run():
         if st.session_state.get('mvp_report_open'):
             with st.container(border=True):report_dialog(snapshot,ctx)
         with st.expander('Fontes, versão e limites de uso'):
-            st.write(LIMITATIONS)
+            st.write(snapshot['limitations'])
             st.caption('Fonte WAID CC BY 4.0; arquivos importados permanecem somente na sessão. Modelo '+model_config()[0]+' · revisão '+model_config()[1]+'. Orçamento R$ 0.')
     except Exception as exc:
         st.error('Não foi possível concluir esta operação. Os dados de origem não foram alterados.')

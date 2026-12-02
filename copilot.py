@@ -106,7 +106,7 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
         if client_factory is None:
             from openai import OpenAI
             client_factory=OpenAI
-        client=client_factory(api_key=key,base_url=GEMINI_ENDPOINT,timeout=12.0,max_retries=0)
+        client=client_factory(api_key=key,base_url=GEMINI_ENDPOINT,timeout=25.0,max_retries=0)
         allowed={f"alert:{a['id']}" for a in evidence['alerts']}|{f'metric:{name}' for name in evidence['integrity']}
         if evidence.get('reference_error_metrics'):
             allowed|={'metric:baseline_mae','metric:model_mae','metric:baseline_rmse','metric:model_rmse'}

@@ -8,6 +8,12 @@ PLOT_CONFIG={'displayModeBar':True,'displaylogo':False,'doubleClick':'reset','sc
 ROLES={'tatu22':'Treinamento','antilope25':'Treinamento','coala88':'Treinamento','antilope37':'Validação','botorosa47':'Teste'}
 MASKS={'blocks':'Blocos','stripes':'Faixas','scattered':'Pontos dispersos'}
 CATEGORIES={'missing':'Informação ausente','abstained':'Estimativa em aberto','local_deviation':'Desvio acústico local'}
+
+
+def category_label(snapshot,category):
+    if category=='missing' and snapshot.get('parameters',{}).get('mode')=='Lacuna simulada':
+        return 'Valor ocultado no experimento'
+    return CATEGORIES[category]
 LIMITATIONS=('Modelo experimental v1: campo receptivo 7 × 7, perda de textura e saída homogênea em partes de lacunas. '
     'Não há superioridade geral sobre OpenCV demonstrada. Sinal experimental de divergência não calibrado, sem capacidade útil de ordenar o erro demonstrada. '
     'Cobertura não é precisão. Regiões candidatas não são diagnóstico geológico. '
