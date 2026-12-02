@@ -275,6 +275,35 @@ describe("premium frontend preview and contracts", () => {
     expect(screen.getByText(/Pergunta registrada na prévia/)).toBeTruthy();
   });
 
+  it("sends Copilot questions with Enter and leaves Shift+Enter available for newlines", () => {
+    const onEvent = vi.fn();
+    render(<App snapshot={demoSnapshot} mode="preview" onEvent={onEvent} />);
+    const composer = screen.getByRole("textbox", { name: "Mensagem para o Copilot" });
+    fireEvent.change(composer, { target: { value: "Analise este poço" } });
+
+    fireEvent.keyDown(composer, { key: "Enter", code: "Enter" });
+
+    expect(onEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "ask_copilot",
+        payload: expect.objectContaining({ question: "Analise este poço" }),
+      }),
+    );
+
+    fireEvent.change(composer, { target: { value: "Outra pergunta" } });
+    const shiftEnter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      code: "Enter",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    composer.dispatchEvent(shiftEnter);
+
+    expect(shiftEnter.defaultPrevented).toBe(false);
+    expect(onEvent).toHaveBeenCalledTimes(1);
+  });
+
   it("emits a new analysis request without associating it with a previous analysis id", () => {
     const onEvent = vi.fn();
     render(<App snapshot={demoSnapshot} mode="preview" onEvent={onEvent} />);

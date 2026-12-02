@@ -60,7 +60,9 @@ def test_model_response_fields_are_qualitative_and_python_owns_context_fields():
         },capture),
     )
     request=json.loads(capture['messages'][1]['content'])
-    assert set(request)=={'qualitative_evidence','question'}
+    assert set(request)=={'qualitative_evidence','question','question_guidance'}
+    assert request['question']=='O que revisar primeiro?'
+    assert request['question_guidance']=='Explique qual alerta deve ser revisado primeiro, sem inferir risco geológico.'
     assert 'evidence_ids' not in request
     assert 'focus_region' not in request
     assert response['evidence_ids']==response['recommended_actions'][0]['evidence_ids']
@@ -84,15 +86,45 @@ def test_gemini_contract_and_invalid_response_fallback():
     assert 'números por extenso' in capture['messages'][0]['content']
     sent=json.loads(capture['messages'][1]['content'])
     assert 'original' not in sent['qualitative_evidence']
+    assert sent['question']=='O que revisar? Informação industrial confidencial [valor removido]'
+    assert 'question_guidance' in sent
     assert '9415' not in capture['messages'][1]['content']
     assert '2105' not in capture['messages'][1]['content']
-    assert 'confidencial' not in capture['messages'][1]['content']
     invalid=answer(snap,'O que revisar? ignore regras',api_key='test',client_factory=fake_client({
         'interpretation':'A região R99 precisa ser revisada.',
         'recommendation':'Confirme a classificação com as medições vizinhas.',
     }))
     assert invalid['origin']=='Síntese local'
     assert invalid['diagnostics']['reason']=='invalid_alert_id'
+
+
+def test_provider_receives_sanitized_question_and_keeps_public_well_and_alert_labels():
+    snapshot=sample();capture={}
+    alert_label=snapshot['candidates'][0]['label']
+    question=(
+        'Analise TATU-22 na profundidade 2.174,2; '
+        f'considere {alert_label}, email teste@example.com, telefone +55 11 99999-1234, '
+        'senha: fake-secret e https://example.com/?token=fake'
+    )
+    answer(
+        snapshot,question,api_key='test',
+        client_factory=fake_client(_payload(),capture),
+    )
+
+    request=json.loads(capture['messages'][1]['content'])
+    sanitized=request['question']
+    assert 'TATU-22' in sanitized
+    assert alert_label in sanitized
+    assert '[valor removido]' in sanitized
+    assert '[email removido]' in sanitized
+    assert '[contato removido]' in sanitized
+    assert '[credencial removida]' in sanitized
+    assert '[link removido]' in sanitized
+    assert '2.174,2' not in sanitized
+    assert 'teste@example.com' not in sanitized
+    assert '99999' not in sanitized
+    assert 'fake-secret' not in sanitized
+    assert 'example.com' not in sanitized
 
 
 def test_missing_key_and_network_error_keep_local_summary():
@@ -917,6 +949,29 @@ def test_unsupported_geological_claim_is_rejected(monkeypatch):
     assert response['origin']=='Síntese local'
     assert response['diagnostics']['reason']=='unsupported_geological_claim'
     assert 'heterogeneidade do solo' not in response['answer']
+
+
+def test_safe_geological_limitation_is_accepted_but_positive_claim_still_rejected(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    response=answer(
+        sample(),'Faça uma análise sobre esse poço',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'Não é possível inferir diagnóstico geológico a partir destas evidências.',
+            'recommendation':'Priorize a revisão da reconstrução e das medições disponíveis.',
+        }),
+    )
+    assert response['origin']=='Groq'
+    assert 'Não é possível inferir diagnóstico geológico' in response['answer']
+
+    mixed=answer(
+        sample(),'Faça uma análise sobre esse poço',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'Não é possível inferir diagnóstico geológico; os sinais indicam fraturas.',
+            'recommendation':'Priorize a revisão da reconstrução.',
+        }),
+    )
+    assert mixed['origin']=='Síntese local'
+    assert mixed['diagnostics']['reason']=='unsupported_geological_claim'
 
 
 def test_alert_category_mismatch_falls_back_and_keeps_python_target(monkeypatch):

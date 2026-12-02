@@ -1145,6 +1145,16 @@ function CopilotPanel({
         <textarea
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
           placeholder={snapshot ? "Pergunte sobre esta análise..." : "Aguardando análise..."}
           aria-label="Mensagem para o Copilot"
           disabled={!snapshot || processing}
@@ -1164,7 +1174,12 @@ function CopilotPanel({
             <ArrowUp aria-hidden="true" />
           </button>
         </div>
-        <p>A IA de texto interpreta indicadores já calculados; não mede confiança nem emite diagnóstico. A decisão é do especialista.</p>
+        <p>
+          A IA de texto interpreta indicadores já calculados; não mede confiança nem emite diagnóstico.
+          {snapshot?.copilot_provider?.external_allowed && !demo
+            ? " Em análises públicas, a pergunta sanitizada é enviada ao provedor exibido; números, contatos, links e credenciais reconhecidos são ocultados. Evite dados pessoais ou confidenciais."
+            : " A decisão é do especialista; arquivos próprios permanecem locais."}
+        </p>
       </form>
     </aside>
   );
