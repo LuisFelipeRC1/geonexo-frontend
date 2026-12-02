@@ -50,9 +50,11 @@ Streamlit Community Cloud: `LuisFelipeRC1/geonexo-frontend`, branch `main`, entr
 
 ## Integração premium/v2 em validação local
 
-A branch `integration/premium-v2` preserva a `main` pública. `GEONEXO_PREMIUM=1` ativa as três telas React; sem a variável, o Streamlit anterior continua disponível. O modelo padrão permanece v1. Para o bundle v2 entregue, configure explicitamente `GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models`, `GEONEXO_MODEL_FILENAME=geonexo_unet_v2.pt` e uma revisão imutável do Hub após o upload. Enquanto a publicação v2 estiver bloqueada por HTTP 401, o Docker local monta os três arquivos em `/models` e usa `GEONEXO_MODEL_PATH=/models/geonexo_unet_v2.pt`. O runtime verifica metadados e carrega pesos com `weights_only=True` no motor.
+A branch `integration/premium-v2` preserva a `main` pública. `GEONEXO_PREMIUM=1` ativa as três telas React; sem a variável, o Streamlit anterior continua disponível. O modelo padrão permanece v1. Para o bundle v2 entregue, configure explicitamente `GEONEXO_MODEL_REPO_ID=LuisFelipeRC/geonexo-models`, `GEONEXO_MODEL_FILENAME=geonexo_unet_v2.pt` e uma revisão imutável do Hub após o upload. O token de escrita restrita já está ativo, mas os pesos v2 não serão publicados antes da confirmação dos direitos de distribuição. Até lá, o Docker local monta os três arquivos em `/models` e usa `GEONEXO_MODEL_PATH=/models/geonexo_unet_v2.pt`. O runtime verifica metadados e carrega pesos com `weights_only=True` no motor.
 
 No premium, TATU-22 AMP00 abre com lacuna simulada em 240 linhas e comparação científica já processada em CPU. ANTILOPE-37 AMP09 carrega a lacuna natural e suas estimativas ao selecionar o arquivo. Imagem completa mostra apenas medição real; não cria reconstrução fictícia. O Copilot exibe o modelo científico e, separadamente, o provedor/modelo textual configurado (Groq no Docker local; Gemini permanece configurável), com síntese local quando a resposta externa não é validada.
+
+A ação **Prévia cilíndrica 3D** na tela de Reconstrução abre um protótipo Plotly com a matriz WAID ativa e o resultado revisado do U-Net v2. As camadas mostram textura acústica, posições reconstruídas/em aberto e `risk_db`, com alertas numerados existentes. O cilindro tem raio normalizado 1, altura visual ajustada e amostras distribuídas apenas para navegação; não representa dimensões, ângulos ou estruturas físicas. A prévia não cria uma quarta tela nem altera pesos, métricas ou inferência.
 
 Em Windows PowerShell, na raiz deste repositório:
 
