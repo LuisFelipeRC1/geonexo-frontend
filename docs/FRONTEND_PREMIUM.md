@@ -37,13 +37,13 @@ O Python continua sendo a fonte de verdade. `AnalysisSnapshot` suporta, entre ou
 
 Os campos científicos novos são opcionais. Não há cálculo de métricas, reconstrução ou interpretação científica no React. Matrizes NumPy não devem ser serializadas indiscriminadamente no componente: o host Python deverá transformar apenas o necessário para exibição, por exemplo em imagens PNG/data URI, e enviar métricas e máscaras validadas separadamente. A camada atual exibe imagens entregues em `images`; se não houver imagem, apresenta um estado vazio, sem inventar substitutos.
 
-`geonexo_premium(...)` recebe `snapshot`, `well_options`, `files_by_well`, `intervals_by_file`, `processing`, `error` e `key`. O snapshot precisa ser JSON-serializável. A ponte está preparada para o Streamlit 1.45.1, usa `setComponentValue` para emitir eventos e `ResizeObserver` para solicitar altura. Ela ainda não é importada pelo aplicativo existente.
+`geonexo_premium(...)` recebe `snapshot`, `well_options`, `files_by_well`, `intervals_by_file`, `processing`, `error` e `key`. O snapshot precisa ser JSON-serializável. A ponte usa `setComponentValue` para emitir eventos e `ResizeObserver` para solicitar altura; o host a ativa em `app.py` quando `GEONEXO_PREMIUM=1`, preservando o workspace anterior como fallback.
 
-## Eventos preparados
+## Eventos e integração com o host
 
 Os tipos de evento são `select_well`, `select_file`, `select_interval`, `run_analysis`, `change_policy`, `select_region`, `save_note`, `review_region`, `ask_copilot`, `include_copilot_in_report`, `import_csv` e `export_report`.
 
-Cada evento leva identificador único, contexto ativo, tipo, instante e payload. Seleções de poço/arquivo/intervalo e solicitações de nova análise usam `analysis_id: null` para não atribuir uma operação nova à análise anterior. Eventos de revisão e pergunta usam a análise ativa. O host Python deve deduplicar por `event_id`, validar `context_key` e confirmar que `analysis_id` ainda corresponde ao snapshot antes de aplicar uma mutação.
+Cada evento leva identificador único, contexto ativo, tipo, instante e payload. Seleções de poço/arquivo/intervalo e solicitações de nova análise usam `analysis_id: null` para não atribuir uma operação nova à análise anterior. Eventos de revisão e pergunta usam a análise ativa. O host Python deduplica por `event_id`, valida `context_key` e confirma que `analysis_id` ainda corresponde ao snapshot antes de aplicar uma mutação.
 
 ## Comportamento e limites
 
@@ -59,16 +59,16 @@ Cada evento leva identificador único, contexto ativo, tipo, instante e payload.
 ### Produtividade e Copilot
 
 - Regiões sinalizadas são candidatas à revisão, nunca diagnósticos. O marker no gráfico só é desenhado quando o Python fornece `plot_position_pct`.
-- Seleção, observação e estado de revisão em React são visuais e mantidos apenas durante a sessão do componente; o host deverá validar e persistir as alterações no estado Streamlit.
+- Seleção, observação e estado de revisão são enviados ao host Python, que valida contexto e análise e mantém as alterações na sessão Streamlit; não há persistência durável após encerrar a sessão.
 - Insights determinísticos são renderizados assim que chegam no snapshot; evidências numéricas são lidas de `evidence_values`, sem substituir valores por números generativos.
-- Respostas só são identificadas por `origin` recebido (`Groq`, `Gemini` ou `Síntese local`). O React não chama provedores nem contém chaves. Perguntas devem ser validadas no backend por `copilot.answer(...)`, preservando a política de privacidade documentada em [COPILOT.md](./COPILOT.md).
+- Respostas só são identificadas por `origin` recebido (`Groq`, `Gemini` ou `Síntese local`). O React não chama provedores nem contém chaves. O host valida perguntas e chama `copilot.answer(...)`, preservando a política de privacidade documentada em [COPILOT.md](./COPILOT.md).
 - Os seletores de estados do Copilot são exclusivos da prévia e todos dizem “simulação”. Eles não representam chamadas reais a Groq ou Gemini.
 - O transporte atual não fornece atualização intermediária assíncrona de uma mesma execução Python. Assim, o estado “provedor processando” na prévia é simulado; insights determinísticos não devem aguardar a chamada. Para integração simples, renderize o snapshot primeiro e solicite o Copilot como ação separada. Não foram adicionadas threads nem servidores.
 - A conversa, as notas e a fila são reiniciadas quando muda o contexto da análise.
 
 ### Importação e exportação
 
-A interface restringe a escolha visual a CSV compatível e emite `import_csv`, mas o bundle não envia conteúdo do arquivo ao Python: a integração real deve reutilizar `mvp_workspace.import_panel()`/`file_uploader` e o contrato atual de validação. `export_report` e `include_copilot_in_report` são eventos de solicitação; o React não gera PDF, CSV científico nem relatório. O host deve conectar essas ações aos exportadores já existentes em `analysis_record.py` e `mvp_workspace.report_dialog()`.
+A interface restringe a escolha visual a CSV compatível. O host trata `import_csv` com o `file_uploader` e o contrato de validação existentes; o evento não transporta bytes do arquivo. `export_report` e `include_copilot_in_report` encaminham a solicitação ao diálogo existente; o React não gera PDF, CSV científico nem relatório. O host usa os exportadores de `analysis_record.py` e `mvp_workspace.report_dialog()`.
 
 Não há suporte anunciado ou implementado aqui para LAS, PNG, TIFF ou formatos diferentes do CSV científico atual. Nenhuma informação é persistida em `localStorage`.
 
@@ -92,7 +92,7 @@ Validações executadas:
 - `npm.cmd run typecheck`: aprovado.
 - `npm.cmd test`: 15 testes aprovados.
 - `npm.cmd run build`: builds de preview e componente Streamlit aprovados.
-- `python -m pytest -q`: suíte Python atual, 83 testes aprovados após a integração do provedor.
+- `python -m pytest -q`: suíte Python atual, 85 testes aprovados após a integração premium/v2.
 - Navegação nas três telas, seleção de poço/região, preservação/limpeza de contexto, estados vazio/carregamento/erro, imagem recebida, métricas condicionadas a referência, política dinâmica, campos opcionais v2, resposta de provedor/fallback e envelopes de eventos foram cobertos por testes.
 - Bundle compilado verificado: nenhuma chave Gemini ou token correspondente encontrada.
 - Verificação manual no navegador: prévia HTTP 200, console sem erros, nenhuma requisição externa observada e sem overflow horizontal na emulação responsiva.
@@ -106,7 +106,9 @@ Validações executadas:
 | Incerteza | ![Incerteza original](./screenshots/frontend-premium/original-uncertainty.png) | ![Incerteza na prévia](./screenshots/frontend-premium/preview-uncertainty.png) |
 | Produtividade | ![Produtividade original](./screenshots/frontend-premium/original-productivity.png) | ![Produtividade na prévia](./screenshots/frontend-premium/preview-productivity.png) |
 
-## Handoff original do protótipo (concluído nesta branch)
+## Handoff original do protótipo (referência histórica; concluído nesta branch)
+
+A lista abaixo registra os requisitos recebidos para a integração; não representa trabalho pendente. O estado e as validações da implementação estão descritos na seção "Integração científica local" ao final deste documento.
 
 1. **Transportar resultados v2.** Em `mvp_workspace.py`, estender a montagem em `_current(ctx)` e, conforme o contrato científico final, a origem dos resultados em `_run_analysis(ctx)`. Complementar o snapshot serializável produzido por `analysis_record.create_snapshot(...)` sem substituir o snapshot científico usado pelos exportadores. Incluir campos v2 opcionais e `analysis_id` estável; converter matrizes/imagens antes de chamar o componente.
 2. **Conectar ao Streamlit.** Usar o wrapper `frontend_premium/streamlit_component/__init__.py::geonexo_premium` a partir do ponto de integração em `mvp_workspace.run()` após `toolbar()` e `_current(ctx)`. Passar listas de poços/arquivos/intervalos, snapshot seguro e estados `processing`/`error`. A entrada `app.py` chama atualmente `mvp_workspace.run()` e pode permanecer como ponto de ativação/rollback.
