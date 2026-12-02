@@ -4,30 +4,30 @@
 
 The public functions `answer(snapshot, question, selected_id=None, api_key=None, model=None, client_factory=None)`, `local_answer(evidence, question='', selected_id=None)`, `local_evidence(snapshot)`, and `public_evidence(snapshot)` remain available.
 
-`answer` first checks the existing Petrobras WAID allowlist. Authorized public records send only qualitative states, model-indicator semantics, scientific limitations, and at most 12 sanitized alert category/reason descriptors to Gemini. Exact counts, metrics, locations, region IDs, matrices, reconstruction arrays, and notes stay in Python. If the selected alert falls outside the first 12 candidates, its qualitative description replaces the last descriptor while Python retains the validated region ID locally. The user's raw question is normalized and mapped to a fixed intent prompt; it is never sent. Imported and other non-allowlisted files use local synthesis and do not call Gemini.
+`answer` first checks the existing Petrobras WAID allowlist. Authorized public records send only qualitative states, deterministic scientific facts, model-indicator semantics, scientific limitations, and at most 12 sanitized alert category/reason descriptors to the selected provider. Exact counts, metrics, locations, region IDs, matrices, reconstruction arrays, and notes stay in Python. If the selected alert falls outside the first 12 candidates, its qualitative description replaces the last descriptor while Python retains the validated region ID locally. The user's raw question is normalized and mapped to a fixed intent prompt; it is never sent. Imported and other non-allowlisted files use local synthesis and do not call either provider.
 
 ## Response contract
 
 Existing consumers can continue to read:
 
-- `answer`: deterministic findings and values, with an accepted Gemini interpretation and recommendation appended.
+- `answer`: deterministic findings and values, with an accepted provider interpretation appended.
 - `evidence_ids`: selected deterministically from the active snapshot.
 - `focus_region`: selected by Python from the active alert context, otherwise `None`.
 - `limitations`: scientific and response limitations.
-- `origin`: `Gemini` or `Síntese local`.
-- `fallback_reason`: present when local synthesis replaces Gemini.
+- `origin`: `Groq`, `Gemini`, or `Síntese local`.
+- `fallback_reason`: present when local synthesis replaces the selected provider.
 
 The following optional, backward-compatible fields are also returned:
 
 - `summary`: concise, locally grounded summary.
 - `findings`: evidence-based observations or explicit unknowns.
-- `recommended_actions`: list of action objects with required `text` and `evidence_ids`, and optional validated `region_id`.
+- `recommended_actions`: Python-determined action objects with required `text` and `evidence_ids`, and optional validated `region_id`. Provider prose never replaces these actions.
 - `evidence_values`: deterministic numeric values keyed by their evidence IDs. Do not replace these values with numbers generated in prose.
 - `diagnostics`: optional safe response metadata, failure category, attempt count, and elapsed time. It never contains the API key, raw exception text, prompt, or model response.
 
 Common IDs include `metric:measured`, `metric:missing`, `metric:accepted`, `metric:open`, `metric:coverage_gap_percent`, and `alert:<region_id>`. Reference metrics are keyed as `metric:reference_<method>_<mae|rmse|pixels>`. Optional v2 risk summaries use population-specific IDs such as `metric:risk_db_missing_positions_mean`, `metric:risk_db_retained_estimates_max`, and `metric:risk_db_open_estimates_count`.
 
-The internal Gemini JSON is deliberately smaller than the public response: it contains only `interpretation` and `recommendation`. Python computes the public numeric narrative, comparison winner, evidence IDs and values, review action, and `focus_region`. Any model-supplied `evidence_ids` or `focus_region` fields are ignored. Alert codes in generated prose are accepted only when they match an active alert or its display alias; unknown codes are rejected.
+The internal provider JSON is deliberately smaller than the public response: it contains only `interpretation` and `recommendation`. Python computes the public numeric narrative, comparison winner, evidence IDs and values, review action, and `focus_region`. Any model-supplied `evidence_ids` or `focus_region` fields are ignored, and the model's recommendation is not rendered or used to change Python's actions. Alert codes in generated prose are accepted only when they match an active alert or its display alias; unknown codes are rejected.
 
 ## Insights and scientific safeguards
 
@@ -37,13 +37,17 @@ Coverage describes estimates retained under the review policy; it is not precisi
 
 Method comparisons use reference metrics from the same active experiment. The bidirectional interpolation result is included only when its metric and the compared methods identify the same finite pixel count; mismatched denominators are not compared. Legacy v1 baseline/model metrics remain supported when they share the same experiment record. Ties are reported explicitly, including multi-method ties.
 
-The optional model fields are read dynamically from the snapshot root, `model_outputs`, or a dictionary-valued `raw` field: `risk_db`, `reconstruction_class`, `high_risk_mask`, `acquisition_suspect_mask`, and `recommended_thresholds`. Interpolation metrics are read from `interpolation_metrics` or `experimental_metrics.interpolation`, and are added to comparisons only with compatible reference metrics. Arrays are summarized locally; complete masks and matrices are never included in the Gemini payload. Missing optional fields remain absent.
+The optional model fields are read dynamically from the snapshot root, `model_outputs`, or a dictionary-valued `raw` field: `risk_db`, `reconstruction_class`, `high_risk_mask`, `acquisition_suspect_mask`, and `recommended_thresholds`. Interpolation metrics are read from `interpolation_metrics` or `experimental_metrics.interpolation`, and are added to comparisons only with compatible reference metrics. Arrays are summarized locally; complete masks and matrices are never included in the provider payload. Missing optional fields remain absent.
 
-Gemini receives qualitative state only: whether measurements, missing positions, retained/open estimates, and reference metrics exist; bounded alert categories/reasons with numeric literals removed; and applicable scientific limitations. Exact counts, method scores, pixel locations, alert IDs, full masks, and arrays are reserved for deterministic Python output. Responses with digits, detected spelled-out numbers, or nonexistent region codes are rejected. This language check covers common Portuguese/English numeric forms but is not a general semantic proof.
+The selected provider receives qualitative state only: whether measurements, missing positions, retained/open estimates, and reference metrics exist; deterministic method-comparison wording without metric values; the coverage-versus-precision boundary; the presence of a true reference; the Python-selected review category/reason; bounded alert categories/reasons with numeric literals removed; and applicable scientific limitations. Exact counts, method scores, pixel locations, alert IDs, full masks, and arrays are reserved for deterministic Python output. The response checks reject detected numbers, nonexistent region codes, known geological-cause terms, detected unsupported confidence claims, and category contradictions for the Python-selected alert. The deterministic facts and Python-owned actions remain authoritative; these checks do not prove general semantic validity.
 
-## Gemini resilience
+## Provider configuration and resilience
 
-The OpenAI-compatible Gemini client has SDK retries disabled. The Copilot makes at most one explicit retry for HTTP 429/502/503/504, timeout, and connection failures. The current target budget is 14 seconds per operation and the per-request timeout is at most 6.5 seconds. A retry is skipped unless the delay and a minimum request window fit the remaining budget; `Retry-After` is honored for 429 only when it fits. These settings reduce expected latency but do not constitute a hard wall-clock guarantee because client and network scheduling can overrun configured timeouts. Authentication/configuration failures and invalid model output are not retried.
+The public `answer` signature is unchanged. Set `COPILOT_PROVIDER=groq` to select Groq, or `COPILOT_PROVIDER=gemini` to select Gemini. If the setting is absent, Gemini remains the default for compatibility with the deployed application. The selected provider is never replaced automatically by the other provider; missing credentials, invalid configuration, network errors, or invalid responses use local synthesis.
+
+Groq uses `GROQ_API_KEY`, `GROQ_MODEL` (default `openai/gpt-oss-20b`), and `https://api.groq.com/openai/v1`. Requests use strict JSON Schema, `reasoning_effort=low`, a four-second request timeout, an eight-second operation budget, and at most one explicit retry. The OpenAI SDK's implicit retries are disabled. Gemini continues using `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.1-flash-lite`), its existing JSON-object response mode, 6.5-second request timeout, and 14-second operation budget.
+
+Both OpenAI-compatible clients have SDK retries disabled. The Copilot makes at most one explicit retry for HTTP 429/502/503/504, timeout, and connection failures. A retry is skipped unless the delay and a minimum request window fit the remaining budget; `Retry-After` is honored for 429 only when it fits. These settings reduce expected latency but do not constitute a hard wall-clock guarantee because client and network scheduling can overrun configured timeouts. Authentication/configuration failures and invalid model output are not retried.
 
 The optional `diagnostics` object identifies response validation failures (`empty_response`, `invalid_json`, `truncated_response`, `missing_required_fields`, `invalid_alert_id`, `numeric_claim`, and related categories), provider HTTP status, `finish_reason`, safe token usage, attempt count, and elapsed milliseconds. Raw response contents and exception messages are never logged or returned. Empty, invalid-JSON, truncated, or contract-invalid responses use the contextual local answer.
 
@@ -51,8 +55,16 @@ The optional `diagnostics` object identifies response validation failures (`empt
 
 Existing UI code can continue to render `response["answer"]`, `response["origin"]`, `response.get("fallback_reason")`, and `response["focus_region"]` without changes. A future frontend may optionally render `summary`, enumerate `findings`, show `recommended_actions`, resolve numeric chips from `evidence_values`, and display sanitized `diagnostics`. It should treat `region_id` as a navigation target only after confirming that it is in the active analysis' candidates, and must not interpret coverage or uncertainty as accuracy or probability.
 
-For local Docker validation, `.env.local` may hold `GEMINI_API_KEY` and `GEMINI_MODEL`; it is excluded by both `.gitignore` and `.dockerignore`. Pass it to the frontend with Docker's `--env-file` option rather than copying the file into the image or embedding the key in an image layer.
+For local Docker validation, `.env.local` may hold `COPILOT_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL`, `GEMINI_API_KEY`, and `GEMINI_MODEL`; it is excluded by both `.gitignore` and `.dockerignore`. Pass it to the frontend with Docker's `--env-file` option rather than copying the file into the image or embedding a key in an image layer.
+
+## Groq validation observation
+
+The isolated experiment initially observed five accepted Groq responses with `openai/gpt-oss-20b`, a mean latency of 888 ms, and support for strict JSON Schema and low reasoning effort. That experiment also exposed overclaims about reliability, unsupported soil/geology speculation, and a mismatch between the text describing a local-deviation alert and the Python-selected `missing` region. The integration therefore preserves the deterministic actions, adds the selected category and comparison facts to the qualitative context, and rejects these observed contradictions. The initial result is a baseline, not evidence that the updated safeguards have passed a fresh live run.
+
+The latest recorded Gemini comparison before this integration accepted two of five answers, with a reported mean latency of 6,905 ms; the failures included two timeouts and one HTTP 503. These prior measurements are not a post-integration comparison. `experiments/compare_groq_gemini.py --free-tier-confirmed` runs one five-question Groq round against the WAID TATU-22 scenario and prints per-answer latency, contract checks, deterministic evidence preservation, reported token usage, and errors. It refuses to call the provider unless that flag is supplied.
+
+The GroqCloud Usage page requires an authenticated console session to verify the account tier. Model availability through the API does not establish whether the account is on the free tier. Do not change billing settings; record the tier only after checking the account's Billing/Usage panel.
 
 ## Validation boundary
 
-Automated tests use simulated Gemini clients and validate request privacy, retry limits, fallback behavior, evidence IDs, and compatibility. They do not prove that the external Gemini API is available or functioning.
+The current full Python suite passes **83 tests**. Automated tests use simulated provider clients and validate provider selection, request privacy, retry limits, fallback behavior, deterministic actions/evidence, and compatibility. They do not prove that either external API is available, nor do they verify the account's billing tier. The post-integration five-question Groq run remains pending until the authenticated panel confirms the Free tier.

@@ -5,7 +5,13 @@ import streamlit as st
 import numpy as np
 
 from copilot import answer,local_answer,local_evidence,public_evidence
-from copilot import _comparison, _generated_text_error, _intent, _model_signals
+from copilot import (
+    _comparison,
+    _generated_text_error,
+    _intent,
+    _model_signals,
+    _qualitative_evidence,
+)
 from test_exports import sample
 
 
@@ -531,7 +537,7 @@ def test_imported_files_stay_local_and_response_contract_is_backward_compatible(
         client_factory=lambda **kwargs:pytest.fail('private file must not call Gemini'),
     )
     assert result['origin']=='Síntese local'
-    assert result['fallback_reason']=='Arquivo próprio: nenhum dado enviado ao Gemini.'
+    assert result['fallback_reason']=='Arquivo próprio: nenhum dado enviado ao provedor externo.'
     assert {'answer','evidence_ids','focus_region','limitations','origin'} <= result.keys()
     assert {'summary','findings','recommended_actions','evidence_values'} <= result.keys()
 
@@ -696,3 +702,223 @@ def test_recommended_actions_have_a_consistent_optional_region_contract(question
         assert 'region_id' not in action or action['region_id'] in {
             alert['id'] for alert in local_evidence(sample())['alerts']
         }
+
+
+def test_unset_provider_preserves_gemini_configuration(monkeypatch):
+    monkeypatch.delenv('COPILOT_PROVIDER',raising=False)
+    capture={};client_options={}
+    def factory(**kwargs):
+        client_options.update(kwargs)
+        return fake_client(_payload(),capture)(**kwargs)
+    response=answer(sample(),'Resumir o poço',api_key='test',client_factory=factory)
+    assert response['origin']=='Gemini'
+    assert client_options['base_url']=='https://generativelanguage.googleapis.com/v1beta/openai/'
+    assert capture['model']=='gemini-3.1-flash-lite'
+    assert capture['response_format']=={'type':'json_object'}
+
+
+def test_groq_provider_uses_strict_schema_low_reasoning_and_correct_origin(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    monkeypatch.setenv('GROQ_MODEL','openai/gpt-oss-20b')
+    capture={};client_options={}
+    def factory(**kwargs):
+        client_options.update(kwargs)
+        return fake_client(_payload(),capture)(**kwargs)
+    response=answer(sample(),'Qual método foi melhor?',api_key='test',client_factory=factory)
+    assert response['origin']=='Groq'
+    assert response['diagnostics']['provider']=='Groq'
+    assert client_options['base_url']=='https://api.groq.com/openai/v1'
+    assert client_options['timeout']==4.0
+    assert client_options['max_retries']==0
+    assert capture['model']=='openai/gpt-oss-20b'
+    assert capture['response_format']=={
+        'type':'json_schema',
+        'json_schema':{
+            'name':'geonexo_copilot',
+            'strict':True,
+            'schema':{
+                'type':'object',
+                'properties':{
+                    'interpretation':{'type':'string'},
+                    'recommendation':{'type':'string'},
+                },
+                'required':['interpretation','recommendation'],
+                'additionalProperties':False,
+            },
+        },
+    }
+    assert capture['max_completion_tokens']==240
+    assert capture['extra_body']=={
+        'reasoning_effort':'low','include_reasoning':False,
+    }
+
+
+def test_groq_key_and_model_are_read_from_environment(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    monkeypatch.setenv('GROQ_API_KEY','groq-secret-test')
+    monkeypatch.setenv('GROQ_MODEL','openai/gpt-oss-20b')
+    client_options={}
+    def factory(**kwargs):
+        client_options.update(kwargs)
+        return fake_client(_payload())(**kwargs)
+    response=answer(sample(),'Resumir o poço',client_factory=factory)
+    assert response['origin']=='Groq'
+    assert client_options['api_key']=='groq-secret-test'
+    assert 'groq-secret-test' not in str(response)
+
+
+def test_groq_failure_retries_once_then_uses_local_without_switching_provider(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    monkeypatch.setattr('copilot.time.sleep',lambda _:None)
+    calls=[];client_options={}
+    class ApiError(Exception):
+        status_code=503
+    class Completion:
+        def create(self,**kwargs):
+            calls.append(kwargs)
+            raise ApiError('secret response should not leak')
+    def factory(**kwargs):
+        client_options.update(kwargs)
+        return SimpleNamespace(chat=SimpleNamespace(completions=Completion()))
+    response=answer(sample(),'Resumir o poço',api_key='test',client_factory=factory)
+    assert response['origin']=='Síntese local'
+    assert response['fallback_reason']=='Groq retornou HTTP 503.'
+    assert response['diagnostics']['provider']=='Groq'
+    assert response['diagnostics']['attempts']==2
+    assert len(calls)==2
+    assert client_options['base_url']=='https://api.groq.com/openai/v1'
+    assert 'secret response should not leak' not in str(response)
+
+
+def test_groq_timeout_retries_once_then_returns_local_synthesis(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    monkeypatch.setattr('copilot.time.sleep',lambda _:None)
+    calls=[]
+    class Completion:
+        def create(self,**kwargs):
+            calls.append(kwargs)
+            raise TimeoutError('private timeout detail')
+    response=answer(
+        sample(),'Qual método foi melhor?',api_key='test',
+        client_factory=lambda **kwargs:SimpleNamespace(
+            chat=SimpleNamespace(completions=Completion())
+        ),
+    )
+    assert response['origin']=='Síntese local'
+    assert response['fallback_reason']=='Groq não respondeu dentro do limite de rede/tempo.'
+    assert response['diagnostics']['provider']=='Groq'
+    assert response['diagnostics']['attempts']==2
+    assert len(calls)==2
+    assert 'private timeout detail' not in str(response)
+
+
+def test_groq_qualitative_context_carries_deterministic_comparison_and_review_category(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    snapshot=sample()
+    snapshot['reference']=np.ones_like(snapshot['original'])
+    snapshot['experimental_metrics']={
+        'baseline':{'mae':0.4,'rmse':0.6,'pixels':4},
+        'model':{'mae':0.8,'rmse':1.0,'pixels':4},
+    }
+    evidence=local_evidence(snapshot)
+    local=local_answer(evidence,'O que devo revisar primeiro?')
+    target=local['recommended_actions'][0]['region_id']
+    capture={}
+    response=answer(
+        snapshot,'O que devo revisar primeiro?',api_key='test',
+        client_factory=fake_client(_payload(),capture),
+    )
+    qualitative=json.loads(capture['messages'][1]['content'])['qualitative_evidence']
+    target_alert=next(alert for alert in evidence['alerts'] if alert['id']==target)
+    facts=qualitative['deterministic_facts']
+    assert response['origin']=='Groq'
+    assert 'OpenCV apresentou menor MAE' in facts['method_comparison']
+    assert facts['selected_review_category']==target_alert['category']
+    assert facts['review_actions_are_determined_by_python'] is True
+    assert facts['geological_diagnosis_available'] is False
+    assert 'cobertura' in facts['coverage_boundary']
+    assert 'precisão' in facts['coverage_boundary']
+    assert target not in capture['messages'][1]['content']
+    assert '0.4' not in capture['messages'][1]['content']
+
+
+def test_python_review_action_is_never_replaced_by_model_recommendation(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    snapshot=sample()
+    expected=local_answer(local_evidence(snapshot),'O que devo revisar primeiro?')
+    response=answer(
+        snapshot,'O que devo revisar primeiro?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'A revisão deve respeitar a categoria que o Python determinou.',
+            'recommendation':'Pondere começar por uma observação diferente.',
+        }),
+    )
+    assert response['origin']=='Groq'
+    assert response['recommended_actions']==expected['recommended_actions']
+    assert 'Pondere começar' not in response['answer']
+
+
+def test_unsupported_confidence_claim_is_rejected_when_coverage_is_complete(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    snapshot=sample()
+    snapshot['integrity'].update({
+        'missing':4,'accepted':4,'open':0,'coverage_gap_percent':100.0,
+    })
+    response=answer(
+        snapshot,'Posso confiar nessa reconstrução?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'A cobertura integral mostra que as estimativas são confiáveis.',
+            'recommendation':'Compare os resultados com medições disponíveis.',
+        }),
+    )
+    assert response['origin']=='Síntese local'
+    assert response['diagnostics']['reason']=='unsupported_reliability_claim'
+    assert 'estimativas são confiáveis' not in response['answer']
+    assert 'Cobertura não mede precisão.' in response['answer']
+
+
+def test_unsupported_geological_claim_is_rejected(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    response=answer(
+        sample(),'O que podemos concluir do intervalo?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':'Os sinais indicam heterogeneidade do solo e fraturas.',
+            'recommendation':'Consulte a revisão especializada.',
+        }),
+    )
+    assert response['origin']=='Síntese local'
+    assert response['diagnostics']['reason']=='unsupported_geological_claim'
+    assert 'heterogeneidade do solo' not in response['answer']
+
+
+def test_alert_category_mismatch_falls_back_and_keeps_python_target(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','groq')
+    snapshot=sample()
+    evidence=local_evidence(snapshot)
+    expected=local_answer(evidence,'O que devo revisar primeiro?')
+    target_id=expected['recommended_actions'][0]['region_id']
+    target=next(alert for alert in evidence['alerts'] if alert['id']==target_id)
+    contradictory_category = (
+        'desvio local' if target['category']!='local_deviation' else 'valor ausente'
+    )
+    response=answer(
+        snapshot,'O que devo revisar primeiro?',api_key='test',
+        client_factory=fake_client({
+            'interpretation':f'O primeiro {contradictory_category} merece atenção especializada.',
+            'recommendation':f'Priorize verificar a região marcada como {contradictory_category}.',
+        }),
+    )
+    assert response['origin']=='Síntese local'
+    assert response['diagnostics']['reason']=='alert_category_mismatch'
+    assert response['recommended_actions']==expected['recommended_actions']
+    assert response['focus_region'] is None
+
+
+def test_invalid_provider_uses_local_synthesis_without_network(monkeypatch):
+    monkeypatch.setenv('COPILOT_PROVIDER','another-provider')
+    response=answer(
+        sample(),'Resumir o poço',api_key='test',
+        client_factory=lambda **kwargs:pytest.fail('invalid provider must not call network'),
+    )
+    assert response['origin']=='Síntese local'
+    assert response['diagnostics']['result']=='invalid_provider'

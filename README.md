@@ -6,7 +6,7 @@ Inspeção assistida de imagens acústicas de poços com reconstrução em CPU, 
 
 1. **Reconstrução:** selecione poço, arquivo, tipo de análise e intervalo. O início é TATU-22/AMP00, 64 linhas, lacuna simulada em blocos de 18%, semente 7. Clique em **Executar análise** para ver original verdadeiro, entrada incompleta, OpenCV e CNN v1. Imagem completa mostra um único gráfico, sem inferência. ANTILOPE-37/AMP09 contém uma lacuna natural conhecida nas duas últimas linhas; clique em **Executar reconstrução** quando ela estiver no intervalo.
 2. **Incerteza:** compare previsão bruta, resultado após revisão, sinal de divergência e erro observado quando existe referência. Escolha maior cobertura, mais revisão ou limiar manual. Cobertura não é precisão. Em zero de cobertura, MAE/RMSE são não aplicáveis. Em lacunas naturais, não há referência verdadeira para calcular erro.
-3. **Produtividade:** localize regiões candidatas, registre observação e decisão, consulte a síntese local ou faça perguntas ao Gemini quando a fonte pública WAID for autorizada. Prepare o PDF, CSV, NPZ, PNG e metadados JSON pelo botão **Relatório**. Todos os artefatos usam o intervalo e parâmetros selecionados.
+3. **Produtividade:** localize regiões candidatas, registre observação e decisão, consulte a síntese local ou faça perguntas ao provedor Copilot selecionado quando a fonte pública WAID for autorizada. Prepare o PDF, CSV, NPZ, PNG e metadados JSON pelo botão **Relatório**. Todos os artefatos usam o intervalo e parâmetros selecionados.
 
 Controles de intervalo, máscara, fração e semente ficam no painel avançado. Contraste altera somente a apresentação, sem mudar a análise. Zoom por arraste e retorno pela barra do gráfico estão disponíveis. Notas, importações e resultados ficam apenas na sessão; exporte antes de encerrar.
 
@@ -14,7 +14,7 @@ Controles de intervalo, máscara, fração e semente ficam no painel avançado. 
 
 **Importar poço** adiciona um ou mais arquivos autorizados ao seletor da sessão. Use CSV UTF-8, delimitador `;`, cabeçalho `DEPTH;IMG_AMP[0];...;IMG_AMP[179]`, profundidade crescente, 8 a 5.000 linhas e até 12 MiB por arquivo. Célula vazia e código de ausência declarado (padrão `-9999`) são lacunas. Ponto e vírgula separa colunas; os valores podem usar decimal com vírgula ou ponto. A unidade AMP só aparece como dB quando declarada no formulário. Há limite de seis arquivos por sessão; a remoção descarta os resultados relacionados àquele arquivo. [Contrato e exemplos](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/docs/IMPORT_CSV.md).
 
-Não envie dados industriais confidenciais ao aplicativo público. Arquivos importados são processados localmente na sessão Streamlit; seu conteúdo, notas e perguntas livres não são enviados ao Gemini. A importação é transitória, sem persistência corporativa nem autenticação.
+Não envie dados industriais confidenciais ao aplicativo público. Arquivos importados são processados localmente na sessão Streamlit; seu conteúdo, notas e perguntas livres não são enviados a provedores externos. A importação é transitória, sem persistência corporativa nem autenticação.
 
 ## Dados, modelo e limites
 
@@ -22,9 +22,13 @@ Os recortes disponíveis vêm do [Petrobras WAID](https://github.com/petrobras/w
 
 O modelo CNN v1 é experimental, preservado sem alteração de pesos. Sua reconstrução pode suavizar textura e não demonstrou ganho geral sobre OpenCV. O sinal de divergência não é calibrado como probabilidade de erro e, no experimento TATU-22, a política restritiva selecionou estimativas com MAE maior que o conjunto completo. Esses resultados permanecem visíveis. [Relatório para João Victor](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md). Alertas não são diagnósticos geológicos; pareceres precisam de revisão especializada.
 
-## Gemini e orçamento
+## Copilot e orçamento
 
-O Copilot usa o endpoint Gemini compatível com OpenAI e modelo padrão `gemini-3.1-flash-lite`. `GEMINI_API_KEY` é lida dos Secrets do Streamlit ou do ambiente; `GEMINI_MODEL` pode substituir o modelo. A chave já foi configurada pelo proprietário no app publicado e uma requisição real com dados públicos foi observada em 2026-12-02. Falhas de quota, rede ou credenciais retornam à síntese local com motivo legível. Só indicadores estruturados do poço público WAID selecionado, no máximo 12 alertas e uma intenção fixa vão para a API; matrizes, arquivos próprios, notas e texto livre não vão. Utilize somente o nível gratuito, sem faturamento.
+`COPILOT_PROVIDER=groq` seleciona Groq (`GROQ_API_KEY`, modelo padrão `openai/gpt-oss-20b`); `COPILOT_PROVIDER=gemini` seleciona Gemini (`GEMINI_API_KEY`, modelo padrão `gemini-3.1-flash-lite`). Se a variável não existir, o comportamento permanece Gemini para compatibilidade com a aplicação publicada. Não há fallback entre provedores: indisponibilidade, erro de configuração ou credencial ausente gera síntese local. O exemplo de configuração está em `.env.example`.
+
+Somente indicadores qualitativos estruturados do poço público WAID selecionado, até 12 categorias/motivos de alertas sem localizações e uma intenção fixa são enviados ao provedor. Matrizes, arquivos próprios, notas, perguntas livres e credenciais não são enviados. A comparação, evidências, categorias e ações de revisão permanecem determinadas em Python.
+
+A integração não modifica billing e a disponibilidade de um modelo não comprova o tier da conta. Confirme Free em GroqCloud → Dashboard → Usage/Billing antes de chamadas reais; a sessão usada para esta tarefa não estava autenticada no painel. Meta de infraestrutura: R$ 0,00; não habilite faturamento.
 
 O backend é instalado como `geonexo-engine` por revisão fixa, no mesmo processo do Streamlit. Pesos públicos vêm de `LuisFelipeRC/geonexo-models`, são armazenados em cache e executados em CPU; não há servidor de inferência separado. `GEONEXO_MODEL_REPO_ID` e `GEONEXO_MODEL_REVISION` permitem apontar para uma nova revisão compatível depois da avaliação científica. O orçamento é R$ 0,00.
 
