@@ -11,6 +11,12 @@ export const demoSnapshot: AnalysisSnapshot = {
   interval: { from: 2440, to: 2490, unit: "m" },
   analysis_mode: "simulated_gap",
   model: "Demonstração · sem motor científico conectado",
+  review_policy: "balanced",
+  review_policies: [
+    { id: "coverage", label: "Maior cobertura" },
+    { id: "balanced", label: "Equilíbrio" },
+    { id: "review", label: "Mais revisão" },
+  ],
   integrity: {
     coverage_percent: 78.6,
     reconstructed_coverage_percent: 96.8,

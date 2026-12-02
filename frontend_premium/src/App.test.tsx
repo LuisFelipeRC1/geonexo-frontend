@@ -204,6 +204,29 @@ describe("premium frontend preview and contracts", () => {
     }
   });
 
+  it("previews the selected Python-supplied policy without applying thresholds in React", async () => {
+    const onEvent = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = () => {};
+    render(<App snapshot={demoSnapshot} mode="preview" onEvent={onEvent} />);
+
+    try {
+      openScreen("Incerteza");
+      const policy = screen.getByRole("combobox", { name: "Política de revisão" });
+      fireEvent.keyDown(policy, { key: "ArrowDown", code: "ArrowDown" });
+      fireEvent.click(await screen.findByRole("option", { name: "Maior cobertura" }));
+
+      expect(policy.textContent).toContain("Maior cobertura");
+      expect(onEvent.mock.calls[0][0]).toMatchObject({
+        type: "change_policy",
+        analysis_id: demoSnapshot.analysis_id,
+        payload: { policy_id: "coverage" },
+      });
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
   it("clears the Copilot conversation when its analysis context is removed", () => {
     const { rerender } = render(<App snapshot={demoSnapshot} mode="preview" />);
     fireEvent.change(screen.getByRole("textbox", { name: "Mensagem para o Copilot" }), {

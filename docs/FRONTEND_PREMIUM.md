@@ -91,7 +91,7 @@ Validações executadas:
 
 - `npm.cmd ci`: instalação reproduzível pelo lockfile; auditoria do npm sem vulnerabilidades.
 - `npm.cmd run typecheck`: aprovado.
-- `npm.cmd test`: 14 testes aprovados.
+- `npm.cmd test`: 15 testes aprovados.
 - `npm.cmd run build`: builds de preview e componente Streamlit aprovados.
 - `python -m pytest -q`: suíte Python existente, 72 testes aprovados.
 - Navegação nas três telas, seleção de poço/região, preservação/limpeza de contexto, estados vazio/carregamento/erro, imagem recebida, métricas condicionadas a referência, política dinâmica, campos opcionais v2, resposta Gemini/fallback e envelopes de eventos foram cobertos por testes.

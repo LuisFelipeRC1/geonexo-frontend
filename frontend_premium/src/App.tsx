@@ -529,6 +529,8 @@ function ScientificScreen({
   processing: boolean;
   error: string | null;
 }) {
+  const [previewPolicy, setPreviewPolicy] = useState<string | null>(null);
+  useEffect(() => setPreviewPolicy(null), [contextKey]);
   const hasReference =
     snapshot?.reference_available ??
     Boolean(snapshot?.reference !== undefined && snapshot.reference !== null);
@@ -604,9 +606,16 @@ function ScientificScreen({
                   Política de revisão
                   <SelectField
                     label="Política de revisão"
-                    value={snapshot.review_policy ?? policyOptions[0].value}
+                    value={
+                      (demo ? previewPolicy : null) ??
+                      snapshot.review_policy ??
+                      policyOptions[0].value
+                    }
                     options={policyOptions}
-                    onChange={(value) => onEvent("change_policy", { policy_id: value })}
+                    onChange={(value) => {
+                      if (demo) setPreviewPolicy(value);
+                      onEvent("change_policy", { policy_id: value });
+                    }}
                   />
                 </label>
               )}
