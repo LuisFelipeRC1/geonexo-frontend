@@ -1,0 +1,121 @@
+# Frontend premium — preparação isolada
+
+## Status
+
+O frontend React está isolado em `frontend_premium/`, na branch `feat/copilot-insights`. Ele não foi ativado em `app.py` nem substitui o workspace Streamlit atual. A prévia local usa apenas fixtures identificadas e não chama o Gemini, o backend ou serviços externos.
+
+- Prévia: <http://127.0.0.1:8504>
+- Original Lovable, usado para comparação: <http://127.0.0.1:5175>
+- A aplicação e o backend existentes nas portas 8503 e 8003 não são alterados por este frontend.
+- Custo de infraestrutura: R$ 0,00.
+
+## Arquitetura e arquivos
+
+- `frontend_premium/src/App.tsx`: cabeçalho, navegação interna das três telas, estados sem dados, formulários, fila de revisão e Copilot.
+- `frontend_premium/src/styles.css`: estilos extraídos do protótipo aprovado e ajustes responsivos da variante isolada.
+- `frontend_premium/src/contracts.ts`: tipos TypeScript para snapshots, campos opcionais do v2, respostas do Copilot e eventos.
+- `frontend_premium/src/adapters.ts`: envelope de evento com `event_id`, `analysis_id`, `context_key` e transporte callback/em memória.
+- `frontend_premium/src/demoFixture.ts`: única fonte de dados demonstrativos; todos os dados e resultados permanecem rotulados como demonstração.
+- `frontend_premium/src/main.tsx` e `index.html`: entrada Vite da prévia no navegador.
+- `frontend_premium/src/streamlit.tsx` e `component/index.html`: entrada do componente Streamlit, incluindo `withStreamlitConnection`, eventos e ajuste de altura.
+- `frontend_premium/streamlit_component/__init__.py`: wrapper Python isolado que declara o componente servido de `dist/component`.
+- `frontend_premium/vite.config.ts` e `vite.component.config.ts`: builds separados para a prévia estática e o bundle do componente.
+- `frontend_premium/src/App.test.tsx`: testes de contrato, estados, interação e salvaguardas.
+- `frontend_premium/.gitignore`: exclui `node_modules`, `dist`, cache Vite e arquivos tsbuildinfo.
+
+Foi reaproveitado o sistema visual do protótipo Lovable, com React, TypeScript, Vite, Tailwind, Lucide e Radix Select/Dialog. A navegação é local e contém somente Reconstrução, Incerteza e Produtividade. Não foram trazidas dependências de TanStack Start/Router, telemetria Lovable, Supabase ou serviços externos. A fonte Inter é uma preferência local com fallback para Segoe UI/Arial; não há download de fonte.
+
+## Contrato React/Python
+
+O Python continua sendo a fonte de verdade. `AnalysisSnapshot` suporta, entre outros:
+
+- Contexto: `analysis_id`, `well_id`, `source_file`, `interval`, `analysis_mode` e `model`.
+- Integridade e referência: `integrity`, `reference_available`, `reference_metrics` e `experimental_metrics`.
+- Revisão: `candidates`, `review_policy`, `review_policies`, `limitations` e `deterministic_insights`.
+- Imagens de exibição: `images`, com URLs de dados serializáveis para as chaves `original`, `incomplete`, `opencv`, `model`, `raw`, `reviewed`, `uncertainty`, `open` e `deviation`.
+- Copilot: `answer`, `summary`, `findings`, `recommended_actions`, `evidence_ids`, `evidence_values`, `focus_region`, `limitations`, `origin`, `fallback_reason` e `diagnostics`.
+- Campos v2 opcionais: `risk_db`, `risk_summary`, `reconstruction_class`, `acquisition_suspect_mask`, `high_risk_mask`, `recommended_thresholds` e `model_outputs`.
+
+Os campos científicos novos são opcionais. Não há cálculo de métricas, reconstrução ou interpretação científica no React. Matrizes NumPy não devem ser serializadas indiscriminadamente no componente: o host Python deverá transformar apenas o necessário para exibição, por exemplo em imagens PNG/data URI, e enviar métricas e máscaras validadas separadamente. A camada atual exibe imagens entregues em `images`; se não houver imagem, apresenta um estado vazio, sem inventar substitutos.
+
+`geonexo_premium(...)` recebe `snapshot`, `well_options`, `files_by_well`, `intervals_by_file`, `processing`, `error` e `key`. O snapshot precisa ser JSON-serializável. A ponte está preparada para o Streamlit 1.45.1, usa `setComponentValue` para emitir eventos e `ResizeObserver` para solicitar altura. Ela ainda não é importada pelo aplicativo existente.
+
+## Eventos preparados
+
+Os tipos de evento são `select_well`, `select_file`, `select_interval`, `run_analysis`, `change_policy`, `select_region`, `save_note`, `review_region`, `ask_copilot`, `include_copilot_in_report`, `import_csv` e `export_report`.
+
+Cada evento leva identificador único, contexto ativo, tipo, instante e payload. Seleções de poço/arquivo/intervalo e solicitações de nova análise usam `analysis_id: null` para não atribuir uma operação nova à análise anterior. Eventos de revisão e pergunta usam a análise ativa. O host Python deve deduplicar por `event_id`, validar `context_key` e confirmar que `analysis_id` ainda corresponde ao snapshot antes de aplicar uma mutação.
+
+## Comportamento e limites
+
+### Reconstrução e incerteza
+
+- A imagem completa mostra somente a imagem medida; não cria reconstruções.
+- Métricas MAE/RMSE só aparecem para lacuna simulada com referência verdadeira e métricas recebidas do Python.
+- Lacuna natural sem referência não recebe erro observado inventado.
+- Políticas e rótulos são lidos de `review_policies`; o React não define limiares científicos.
+- Quando disponível, `risk_db` é apresentado como erro absoluto esperado em dB, não como confiança ou probabilidade.
+- Matrizes, sobreposições e imagens sincronizadas precisam ser preparadas pelo Python. O navegador não calcula erro ou indicadores.
+
+### Produtividade e Copilot
+
+- Regiões sinalizadas são candidatas à revisão, nunca diagnósticos. O marker no gráfico só é desenhado quando o Python fornece `plot_position_pct`.
+- Seleção, observação e estado de revisão em React são visuais e mantidos apenas durante a sessão do componente; o host deverá validar e persistir as alterações no estado Streamlit.
+- Insights determinísticos são renderizados assim que chegam no snapshot; evidências numéricas são lidas de `evidence_values`, sem substituir valores por números generativos.
+- Respostas só são identificadas por `origin` recebido (`Gemini` ou `Síntese local`). O React não chama Gemini nem contém chave. Perguntas devem ser validadas no backend por `copilot.answer(...)`, preservando a política de privacidade documentada em [COPILOT.md](./COPILOT.md).
+- Os seletores de estados do Copilot são exclusivos da prévia e todos dizem “simulação”. Eles não representam chamadas Gemini reais.
+- O transporte atual não fornece atualização intermediária assíncrona de uma mesma execução Python. Assim, “Gemini processando” na prévia é simulado; insights determinísticos não devem aguardar a chamada. Para integração simples, renderize o snapshot primeiro e solicite o Copilot como ação separada. Não foram adicionadas threads nem servidores.
+- A conversa, as notas e a fila são reiniciadas quando muda o contexto da análise.
+
+### Importação e exportação
+
+A interface restringe a escolha visual a CSV compatível e emite `import_csv`, mas o bundle não envia conteúdo do arquivo ao Python: a integração real deve reutilizar `mvp_workspace.import_panel()`/`file_uploader` e o contrato atual de validação. `export_report` e `include_copilot_in_report` são eventos de solicitação; o React não gera PDF, CSV científico nem relatório. O host deve conectar essas ações aos exportadores já existentes em `analysis_record.py` e `mvp_workspace.report_dialog()`.
+
+Não há suporte anunciado ou implementado aqui para LAS, PNG, TIFF ou formatos diferentes do CSV científico atual. Nenhuma informação é persistida em `localStorage`.
+
+## Preview, comandos e validação
+
+Na pasta `frontend_premium/`:
+
+```powershell
+npm.cmd ci
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd run dev
+```
+
+`npm run build` gera o preview estático em `dist/` e o componente em `dist/component/`; o bundle de produção não requer servidor Node. O servidor Vite é apenas para desenvolvimento e usa a porta 8504. Não interromper nem reutilizar as portas 8503/8003.
+
+Validações executadas:
+
+- `npm.cmd ci`: instalação reproduzível pelo lockfile; auditoria do npm sem vulnerabilidades.
+- `npm.cmd run typecheck`: aprovado.
+- `npm.cmd test`: 14 testes aprovados.
+- `npm.cmd run build`: builds de preview e componente Streamlit aprovados.
+- `python -m pytest -q`: suíte Python existente, 72 testes aprovados.
+- Navegação nas três telas, seleção de poço/região, preservação/limpeza de contexto, estados vazio/carregamento/erro, imagem recebida, métricas condicionadas a referência, política dinâmica, campos opcionais v2, resposta Gemini/fallback e envelopes de eventos foram cobertos por testes.
+- Bundle compilado verificado: nenhuma chave Gemini ou token correspondente encontrada.
+- Verificação manual no navegador: prévia HTTP 200, console sem erros, nenhuma requisição externa observada e sem overflow horizontal na emulação responsiva.
+- Capturas foram registradas em resolução desktop. O clone original tinha URLs de imagem inexistentes (404); as capturas preservam esses estados em vez de fabricar dados visuais.
+
+## Capturas
+
+| Tela | Original Lovable | Variante isolada |
+|---|---|---|
+| Reconstrução | ![Reconstrução original](./screenshots/frontend-premium/original-reconstruction.png) | ![Reconstrução na prévia](./screenshots/frontend-premium/preview-reconstruction.png) |
+| Incerteza | ![Incerteza original](./screenshots/frontend-premium/original-uncertainty.png) | ![Incerteza na prévia](./screenshots/frontend-premium/preview-uncertainty.png) |
+| Produtividade | ![Produtividade original](./screenshots/frontend-premium/original-productivity.png) | ![Produtividade na prévia](./screenshots/frontend-premium/preview-productivity.png) |
+
+## HANDOFF PARA O CODEX
+
+1. **Transportar resultados v2.** Em `mvp_workspace.py`, estender a montagem em `_current(ctx)` e, conforme o contrato científico final, a origem dos resultados em `_run_analysis(ctx)`. Complementar o snapshot serializável produzido por `analysis_record.create_snapshot(...)` sem substituir o snapshot científico usado pelos exportadores. Incluir campos v2 opcionais e `analysis_id` estável; converter matrizes/imagens antes de chamar o componente.
+2. **Conectar ao Streamlit.** Usar o wrapper `frontend_premium/streamlit_component/__init__.py::geonexo_premium` a partir do ponto de integração em `mvp_workspace.run()` após `toolbar()` e `_current(ctx)`. Passar listas de poços/arquivos/intervalos, snapshot seguro e estados `processing`/`error`. A entrada `app.py` chama atualmente `mvp_workspace.run()` e pode permanecer como ponto de ativação/rollback.
+3. **Integrar gráficos reais.** Em `_figure(...)` e nas telas `reconstruction(...)`, `uncertainty(...)` e `productivity(...)`, preparar as imagens/overlays correspondentes para `snapshot.images`. Enviar profundidade, escalas, máscara de regiões em aberto e posição dos marcadores calculadas no Python. Não recalcular MAE/RMSE ou métricas no navegador.
+4. **Integrar revisão.** Tratar `select_region`, `save_note` e `review_region` em `mvp_workspace.run()` usando `ctx['key']`, `snapshot['analysis_id']` e `mvp_notes`. Mapear os estados do componente (`approved`, `open`, `pending`) para o vocabulário de revisão existente; validar região e contexto antes de escrever. Retornar o snapshot atualizado ao componente.
+5. **Conectar Copilot Gemini.** Para `ask_copilot`, usar `payload.question` e `payload.selected_region_id` para invocar `copilot.answer(snapshot, question, selected_id)` no Python e devolver a resposta completa em `snapshot.copilot`. Preservar allowlist e política de dados; nunca mover chave ou chamada para o navegador. Use `deterministic_insights` já calculados antes de qualquer pedido generativo e mantenha `origin` e diagnósticos seguros. O evento `include_copilot_in_report` fornece resposta, resumo e origem.
+6. **Conectar importação e exportação.** Para `import_csv`, abrir/reutilizar `mvp_workspace.import_panel()` e a validação CSV existente; o evento do componente sozinho não contém bytes do arquivo. Para relatório, reutilizar `report_dialog(...)`, `metadata_json`, `candidates_csv`, `matrix_csv` e `matrix_npz` em `analysis_record.py`; ligar `export_report` e `include_copilot_in_report` aos estados/ações existentes.
+7. **Ativar o frontend.** Implementar despacho e deduplicação de eventos no host Streamlit e introduzir o componente como opção no fluxo de `mvp_workspace.run()`. Manter React como apresentação e Python como fonte da verdade; não alterar `runtime.py`, motor, pin do backend ou configuração de pesos para ativá-lo.
+8. **Rollback.** Preservar o fluxo atual de tabs em `mvp_workspace.run()` como caminho de fallback e tornar a seleção do componente reversível no próprio ponto de integração. Se o bundle ou o contrato falhar, voltar ao fluxo existente sem remover o wrapper ou os artefatos do preview.
+
+Até esse handoff, o wrapper, eventos, estados Copilot e importação/exportação são preparação, não integração funcional. A prévia em 8504 não altera nem substitui o app atualmente usado para validação.
