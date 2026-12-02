@@ -28,7 +28,7 @@ O modelo CNN v1 é experimental, preservado sem alteração de pesos. Sua recons
 
 Somente indicadores qualitativos estruturados do poço público WAID selecionado, até 12 categorias/motivos de alertas sem localizações e uma intenção fixa são enviados ao provedor. Matrizes, arquivos próprios, notas, perguntas livres e credenciais não são enviados. A comparação, evidências, categorias e ações de revisão permanecem determinadas em Python.
 
-A integração não modifica billing e a disponibilidade de um modelo não comprova o tier da conta. Confirme Free em GroqCloud → Dashboard → Usage/Billing antes de chamadas reais; a sessão usada para esta tarefa não estava autenticada no painel. Meta de infraestrutura: R$ 0,00; não habilite faturamento.
+A integração não modifica billing e a disponibilidade de um modelo não comprova o tier da conta. Confirme Free em GroqCloud → Dashboard → Usage/Billing antes de chamadas reais; o operador confirmou esse tier no painel para a rodada documentada em [COPILOT.md](./docs/COPILOT.md). A confirmação precisa ser repetida se o plano da conta mudar. Meta de infraestrutura: R$ 0,00; não habilite faturamento.
 
 O backend é instalado como `geonexo-engine` por revisão fixa, no mesmo processo do Streamlit. Pesos públicos vêm de `LuisFelipeRC/geonexo-models`, são armazenados em cache e executados em CPU; não há servidor de inferência separado. `GEONEXO_MODEL_REPO_ID` e `GEONEXO_MODEL_REVISION` permitem apontar para uma nova revisão compatível depois da avaliação científica. O orçamento é R$ 0,00.
 

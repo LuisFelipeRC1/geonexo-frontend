@@ -61,7 +61,19 @@ For local Docker validation, `.env.local` may hold `COPILOT_PROVIDER`, `GROQ_API
 
 The isolated experiment initially observed five accepted Groq responses with `openai/gpt-oss-20b`, a mean latency of 888 ms, and support for strict JSON Schema and low reasoning effort. That experiment also exposed overclaims about reliability, unsupported soil/geology speculation, and a mismatch between the text describing a local-deviation alert and the Python-selected `missing` region. The integration therefore preserves the deterministic actions, adds the selected category and comparison facts to the qualitative context, and rejects these observed contradictions. The initial result is a baseline, not evidence that the updated safeguards have passed a fresh live run.
 
-The latest recorded Gemini comparison before this integration accepted two of five answers, with a reported mean latency of 6,905 ms; the failures included two timeouts and one HTTP 503. These prior measurements are not a post-integration comparison. `experiments/compare_groq_gemini.py --free-tier-confirmed` runs one five-question Groq round against the WAID TATU-22 scenario and prints per-answer latency, contract checks, deterministic evidence preservation, reported token usage, and errors. It refuses to call the provider unless that flag is supplied.
+After integration, the operator confirmed Free tier in the authenticated GroqCloud panel and one five-question round ran on public WAID `TATU-22 / tatu22_AMP00.csv` (CNN v1, interval 64 × 180, start 0, simulated 18% block gaps, seed 7, review threshold 0.2; 2,105 reference pixels). The API preflight found the model and accepted strict JSON Schema plus low reasoning effort. Results:
+
+| Question | Origin | Latency | Tokens | Outcome |
+| --- | --- | ---: | ---: | --- |
+| Resumir o poço | Groq | 970 ms | 1,066 | Accepted; returned measured/missing/retained/open counts and qualitative method context. |
+| Qual método foi melhor? | Groq | 815 ms | 1,011 | Accepted; OpenCV was correctly identified as lower-MAE for this reference experiment. |
+| Posso confiar nessa reconstrução? | Groq | 924 ms | 1,048 | Accepted; explicitly distinguished complete coverage from precision and uncertainty from probability. |
+| O que podemos concluir do intervalo? | Síntese local | 1,043 ms | 1,063 | The generated text triggered `unsupported_geological_claim`; rejected and replaced by local synthesis. |
+| O que devo revisar primeiro? | Groq | 1,106 ms | 1,049 | Accepted; kept R01's Python-selected `missing` category. |
+
+Four of five provider interpretations were accepted; mean end-to-end Copilot latency was 972 ms, with 5,237 response tokens reported. The availability preflight used another 149 tokens (5,386 total including preflight). No accepted response contradicted the deterministic method comparison or selected alert category; the unsupported geological statement was rejected rather than shown. There were no transport/API errors or retries. This is a single sample, not a guarantee of future latency or quality.
+
+The latest recorded Gemini comparison before this integration accepted two of five answers, with a reported mean latency of 6,905 ms; the failures included two timeouts and one HTTP 503. `experiments/compare_groq_gemini.py --free-tier-confirmed` runs one five-question Groq round against the WAID TATU-22 scenario and prints per-answer latency, contract checks, deterministic evidence preservation, reported token usage, and errors. It refuses to call the provider unless that flag is supplied. The preflight API response itself cannot verify billing tier; Free was confirmed by the operator in the authenticated panel before this run. No billing settings were changed.
 
 The GroqCloud Usage page requires an authenticated console session to verify the account tier. Model availability through the API does not establish whether the account is on the free tier. Do not change billing settings; record the tier only after checking the account's Billing/Usage panel.
 
