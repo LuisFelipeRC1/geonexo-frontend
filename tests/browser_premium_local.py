@@ -37,7 +37,7 @@ try:
     print("image zoom: opens and closes")
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Produtividade')]").click()
     assert driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")
-    assert "IA de texto: Groq" in driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
+    assert "IA de texto: Gemini" in driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
     driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-productivity.png"))
     print("productivity: real image and Copilot model identity")
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Incerteza')]").click()
@@ -56,7 +56,7 @@ try:
             return expected in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
         except (NoSuchElementException, StaleElementReferenceException):
             return False
-    wait.until(lambda _: active_frame("tatu22") and "Imagem completa" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text)
+    wait.until(lambda _: active_frame("tatu22") and "Imagem completa" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text and len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) == 1)
     assert len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) == 1
     assert "nenhuma reconstrução" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text.casefold()
     print("complete: only measured image; no invented reconstruction")
@@ -130,11 +130,10 @@ try:
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Produtividade')]").click()
     driver.find_element(By.CSS_SELECTOR, "textarea[aria-label='Mensagem para o Copilot']").send_keys("Resuma as medições e as regiões em aberto neste intervalo.")
     driver.find_element(By.CSS_SELECTOR, "button[aria-label='Enviar mensagem']").click()
-    time.sleep(6)
-    active_frame("tatu22")
+    wait.until(lambda _: active_frame("tatu22") and driver.find_elements(By.CSS_SELECTOR, ".response-origin"))
     copilot = driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
     origin = driver.find_element(By.CSS_SELECTOR, ".response-origin").text
-    assert origin in {"Interpretação da IA · Groq", "Síntese local · sem IA externa"}
+    assert origin in {"Interpretação da IA · Gemini", "Síntese local · sem IA externa"}
     assert "posições em aberto" in copilot
     print("copilot response:", origin)
     errors = [item for item in driver.get_log("browser") if item["level"] == "SEVERE"]
