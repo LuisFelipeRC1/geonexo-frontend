@@ -107,7 +107,7 @@ def component_snapshot(snapshot, ctx, saved, notes=None, copilot=None):
             'reconstruction_class':snapshot.get('reconstruction_class'),
             'high_risk_mask':snapshot.get('high_risk_mask'),
             'acquisition_suspect_mask':snapshot.get('acquisition_suspect_mask'),
-            'risk_db':risk,'source':snapshot['source'],'value_unit':snapshot['value_unit'],
+            'risk_db':risk,'source':snapshot['source'],'source_revision':snapshot.get('source_revision'),'value_unit':snapshot['value_unit'],
             'depth_unit':snapshot['depth_unit'],'reconstruction_performed':snapshot['reconstruction_performed'],
             'row_start':snapshot['row_start'],'rows':len(snapshot['depth']),'engine_revision':snapshot['engine_revision']}
     return _json(result)

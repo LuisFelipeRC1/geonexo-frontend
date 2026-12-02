@@ -24,6 +24,21 @@ describe("premium frontend preview and contracts", () => {
     expect(screen.getByText(/openai\/gpt-oss-20b/)).toBeTruthy();
     expect(screen.getByText(/SEM IA DE TEXTO/)).toBeTruthy();
   });
+  it("offers an optional cylindrical preview for an active public v2 result without adding a screen", () => {
+    const active: AnalysisSnapshot = {
+      ...demoSnapshot,
+      preferred_screen: "reconstruction",
+      analysis_mode: "simulated_gap",
+      source_revision: "public-waid-revision",
+      reconstruction_performed: true,
+      risk_db: [[0.5]],
+    };
+    const send = vi.fn();
+    render(<App snapshot={active} mode="streamlit" onEvent={send} />);
+    fireEvent.click(screen.getByRole("button", { name: "Prévia cilíndrica 3D" }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "open_cylinder_preview", analysis_id: active.analysis_id }));
+    expect(screen.getAllByRole("button", { name: /Reconstrução|Incerteza|Produtividade/ }).length).toBeGreaterThanOrEqual(3);
+  });
   it("navigates between the three screens without losing the selected candidate", () => {
     render(<App snapshot={demoSnapshot} mode="preview" />);
 

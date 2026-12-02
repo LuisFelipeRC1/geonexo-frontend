@@ -2068,6 +2068,15 @@ main {
   align-items: center;
   gap: 15px;
 }
+.science-controls > div > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 10px;
+  white-space: nowrap;
+  font-size: 10px;
+}
 .science-grid .acoustic-view {
   padding: 0 10px;
 }

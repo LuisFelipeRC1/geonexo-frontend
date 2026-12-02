@@ -151,6 +151,7 @@ export type UIEventType =
   | "select_interval"
   | "run_analysis"
   | "change_policy"
+  | "open_cylinder_preview"
   | "select_region"
   | "save_note"
   | "review_region"

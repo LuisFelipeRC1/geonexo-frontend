@@ -5,6 +5,7 @@ import streamlit as st
 
 import mvp_workspace as core
 from copilot import answer as copilot_answer
+from cylinder_preview import LAYERS, build_cylinder_figure
 from frontend_premium.streamlit_component import geonexo_premium
 from premium_bridge import component_snapshot
 
@@ -22,6 +23,24 @@ def _import_dialog():
 @st.dialog('Relatório do intervalo')
 def _report_dialog(snapshot,ctx):
     core.report_dialog(snapshot,ctx)
+
+
+@st.dialog('Prévia cilíndrica 3D · geometria esquemática',width='large')
+def _cylinder_dialog(snapshot):
+    st.caption('Raio normalizado = 1. A altura foi ajustada apenas para visualização; o eixo vertical representa linhas do recorte e a volta do cilindro representa índices de amostra. Não são dimensões físicas, ângulos medidos, orientação ou estruturas geológicas.')
+    layer=st.radio('Camada',LAYERS,horizontal=True,key='premium-cylinder-layer-'+snapshot['analysis_id'])
+    alerts=st.checkbox('Mostrar alertas numerados',value=True,key='premium-cylinder-alerts-'+snapshot['analysis_id'])
+    st.plotly_chart(build_cylinder_figure(snapshot,layer,alerts),use_container_width=True,
+                    config={'scrollZoom':True,'displaylogo':False})
+    if layer=='Regiões reconstruídas':
+        st.caption('Azul: estimativas aceitas; amarelo: posições mantidas em aberto. As medições originais permanecem preservadas.')
+    elif layer=='Incerteza do modelo':
+        st.caption('A cor nas lacunas representa risk_db, erro absoluto esperado em dB. Não é probabilidade de erro.')
+    else:
+        st.caption('Textura: valores acústicos do intervalo, com medições originais e somente estimativas aceitas. Lacunas em aberto permanecem sem valor.')
+    st.caption('Arraste para girar; use a roda do mouse para aproximar ou afastar. Alertas são os candidatos existentes da análise, sem diagnóstico automático.')
+    if st.button('Voltar às três telas',key='premium-cylinder-close'):
+        st.rerun()
 
 
 def _intervals(ctx):
@@ -91,6 +110,11 @@ def handle_event(event,snapshot,ctx):
             core._run_analysis(ctx)
         return True
     if not _valid_active(event,snapshot,ctx):return False
+    if kind=='open_cylinder_preview':
+        if snapshot.get('source_revision') is None or snapshot.get('risk_db') is None or not snapshot.get('reconstruction_performed'):
+            return False
+        st.session_state['premium_cylinder_open']=snapshot['analysis_id']
+        return True
     if kind=='change_policy':
         policy=payload.get('policy_id')
         presets=snapshot.get('recommended_thresholds') or {}
@@ -164,3 +188,4 @@ def run():
     if handle_event(event,snapshot,ctx):st.rerun()
     if st.session_state.get('premium_import_open'):_import_dialog()
     if st.session_state.get('mvp_report_open'):_report_dialog(snapshot,ctx)
+    if st.session_state.pop('premium_cylinder_open',None)==snapshot['analysis_id']:_cylinder_dialog(snapshot)

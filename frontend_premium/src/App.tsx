@@ -711,6 +711,11 @@ function ScientificScreen({
               Visualização sincronizada
             </span>
             <div>
+              {!demo && Boolean(snapshot.source_revision) && snapshot.reconstruction_performed && Boolean(snapshot.risk_db) && mode !== "complete" && !pendingReconstruction && (
+                <button type="button" className="button button-quiet" onClick={() => onEvent("open_cylinder_preview", {})}>
+                  <Layers3 aria-hidden="true" /> Prévia cilíndrica 3D
+                </button>
+              )}
               {(
                 <label className="control-label">
                   Tipo de análise
