@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 
-def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision="initial", reveal_original=True, colorscale="Viridis"):
+def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision="initial", reveal_original=True, colorscale="Viridis", unit="AMP · dB"):
     """Four views of exactly the same cells with linked axes and a common value scale."""
     depth = np.asarray(depth, dtype=float)
     reference = np.asarray(lab["reference"], dtype=float)
@@ -63,7 +63,7 @@ def comparison_figure(lab, reviewed, depth, limits, show_overlay=True, revision=
         height=820, margin=dict(l=65, r=80, t=90, b=65),
         paper_bgcolor="white", plot_bgcolor="#253b37",
         coloraxis=dict(colorscale=colorscale, cmin=limits[0], cmax=limits[1],
-                       colorbar=dict(title="AMP · dB", len=0.85, thickness=14)),
+                       colorbar=dict(title=unit, len=0.85, thickness=14)),
         showlegend=False, dragmode="zoom", uirevision=revision,
         font=dict(color="#23453c"), template="plotly_white",
     )
@@ -101,11 +101,11 @@ def retained_metrics(lab, reviewed):
     return backend_metrics(lab, reviewed)
 
 
-def method_comparison_figure(lab,depth,limits,revision='initial',colorscale='Viridis'):
+def method_comparison_figure(lab,depth,limits,revision='initial',colorscale='Viridis',unit='AMP · dB'):
     """Scientific view of reference, masked input, OpenCV and raw CNN on shared axes."""
     presentation={**lab,'model':lab['baseline']}
     raw={'reconstruction':lab['model'],'abstained_mask':np.zeros_like(lab['artificial_mask'],dtype=bool)}
-    fig=comparison_figure(presentation,raw,depth,limits,False,revision,True,colorscale)
+    fig=comparison_figure(presentation,raw,depth,limits,False,revision,True,colorscale,unit)
     fig.layout.annotations[2].text='03 · OpenCV · previsão bruta'
     fig.layout.annotations[3].text='04 · CNN · previsão bruta'
     return fig

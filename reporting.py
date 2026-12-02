@@ -29,7 +29,7 @@ def image_png(snapshot,key='reconstruction',overlay=False):
         draw.rectangle((905,yy,920,yy+2),fill=tuple(palette[255-i]))
     draw.text((895,8),f'{high:.2f}',fill='#18352E',font=font)
     draw.text((895,314),f'{low:.2f}',fill='#18352E',font=font)
-    draw.text((895,337),'dB',fill='#18352E',font=font)
+    draw.text((895,337),snapshot.get('value_unit','dB'),fill='#18352E',font=font)
     buffer=io.BytesIO();canvas.save(buffer,format='PNG');return buffer.getvalue()
 
 
@@ -57,25 +57,35 @@ def report_pdf(snapshot,notes,copilot=None):
     model=snapshot['model'] or {'version':'Não executado','sha':'Não aplicável'}
     for label,value in [('Análise',snapshot['analysis_id']),('Data (UTC)',snapshot['created_utc']),('Intervalo DEPTH',f"{snapshot['depth'][0]:.5f} - {snapshot['depth'][-1]:.5f}"),
         ('Recorte',f"{snapshot['original'].shape[0]} linhas × {snapshot['original'].shape[1]} amostras; primeira linha local {snapshot['row_start']}"),
-        ('Fonte',snapshot['source']),('Revisão WAID',snapshot['source_revision']),
+        ('Fonte',snapshot['source']),('Revisão WAID',snapshot['source_revision'] or 'Não aplicável ao arquivo importado'),
         ('Processamento','Reconstrução executada' if snapshot['reconstruction_performed'] else 'Inspeção sem reconstrução; medições preservadas'),
         ('Modelo',model.get('version')),('Revisão do modelo',model.get('sha')),
         ('Revisão do motor',snapshot['engine_revision']),('Runtime',str(snapshot['runtime_versions'])),
-        ('Parâmetros',str(snapshot['parameters'])),('Escala visual',f"{snapshot['colorscale']}; {float(snapshot['limits'][0]):.4f} a {float(snapshot['limits'][1]):.4f} dB; extremos podem saturar em contraste por percentil")]:
+        ('Parâmetros',str(snapshot['parameters'])),('Escala visual',f"{snapshot['colorscale']}; {float(snapshot['limits'][0]):.4f} a {float(snapshot['limits'][1]):.4f} {snapshot.get('value_unit','dB')}; extremos podem saturar em contraste por percentil")]:
         story.extend([p(f'{label}: {value}'),Spacer(1,2*mm)])
     stats=snapshot['integrity']
     story.append(p('Integridade do intervalo','Heading2'))
-    for key,label in [('total','Total'),('measured','Medidas'),('missing','Ausentes na fonte'),('produced','Estimativas produzidas'),('accepted','Estimativas mantidas'),('open','Mantidas em aberto')]:
+    missing_label='Ocultadas artificialmente na entrada' if snapshot.get('reference') is not None else 'Ausentes na fonte'
+    for key,label in [('total','Total'),('measured','Medidas na entrada'),('missing',missing_label),('produced','Estimativas produzidas'),('accepted','Estimativas mantidas'),('open','Mantidas em aberto')]:
         story.append(p(f'{label}: {stats[key]}'))
     coverage=stats['coverage_gap_percent']
     story.append(p(f"Ausência: {stats['missing_image_percent']:.2f}% da imagem. Cobertura da lacuna: "+(f'{coverage:.2f}%' if coverage is not None else 'Não aplicável - sem lacuna.')))
     story.append(p('Cobertura não é precisão. Sem referência verdadeira nas lacunas naturais, não se calcula MAE/RMSE.'))
+    experimental=snapshot.get('experimental_metrics')
+    if experimental:
+        story.append(p('Validação experimental · referência artificial','Heading2'))
+        for key,name in [('baseline','OpenCV'),('model','CNN v1')]:
+            scores=experimental.get(key)
+            if scores:
+                story.append(p(f"{name}: MAE {scores['mae']:.4f}; RMSE {scores['rmse']:.4f} {snapshot.get('value_unit','dB')}; pixels {scores.get('pixels','não informado')}"))
     story.extend([PageBreak(),p('Imagens do intervalo','Heading1')])
-    panels=[('original','Original - medições preservadas',False)]
+    panels=[]
+    if snapshot.get('reference') is not None:panels.append(('reference','Original verdadeiro · referência do experimento',False))
+    panels.append(('original','Entrada incompleta · valores ocultados artificialmente' if snapshot.get('reference') is not None else 'Original - medições preservadas',False))
     if snapshot['reconstruction_performed']:panels.append(('reconstruction','Saída após política de revisão',True))
     for key,title,overlay in panels:
         story.extend([p(title,'Heading2'),PDFImage(io.BytesIO(image_png(snapshot,key,overlay)),width=174*mm,height=65.25*mm)])
-    story.append(p('Cores: AMP em dB, escala compartilhada. Fundo escuro: sem valor. Âmbar: estimativa retirada para revisão. Profundidade na unidade publicada; horizontal em índices, não graus.'))
+    story.append(p('Cores: AMP em '+snapshot.get('value_unit','dB')+', escala compartilhada. Fundo escuro: sem valor. Âmbar: estimativa retirada para revisão. Profundidade na unidade da fonte; horizontal em índices, não graus.'))
     story.append(p('Limitações metodológicas','Heading2'));story.append(p(snapshot['limitations']))
     if copilot and copilot.get('text'):
         story.extend([p('Parecer assistido revisado','Heading2'),p('Origem: '+copilot.get('origin','Não informada')),

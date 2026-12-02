@@ -38,15 +38,17 @@ def create_snapshot(well,original,depth,start,source_file,raw=None,reviewed=None
     engine_requirement=next(line for line in Path(__file__).with_name('requirements.txt').read_text().splitlines() if line.startswith('geonexo-engine'))
     engine_revision=engine_requirement.rsplit('@',1)[-1]
     runtime_versions={'python':platform.python_version(),'numpy':version('numpy'),'torch':version('torch'),'engine':version('geonexo-engine')}
-    payload={'well_id':well.well_id,'file':source_file,'source_revision':WAID_REVISION,
-             'model':model,'parameters':params,'start':start,'rows':len(depth),'display_limits':limits,'colorscale':colorscale,
+    source_revision=WAID_REVISION if well.source.startswith('Petrobras') else None
+    payload={'well_id':well.well_id,'file':source_file,'source_revision':source_revision,
+             'model':model,'parameters':params,'start':start,'rows':len(depth),
              'engine_revision':engine_revision,'runtime_versions':runtime_versions,
              'depth_hash':hashlib.sha256(depth.tobytes()).hexdigest(),
              'original_hash':hashlib.sha256(original.tobytes()).hexdigest()}
     identity=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()[:16]
     return {'analysis_id':identity,'created_utc':datetime.now(timezone.utc).isoformat(),
         'well_id':well.well_id,'well_name':well.well_name,'source':well.source,'source_file':source_file,
-        'source_revision':WAID_REVISION,'row_start':start,'depth':depth,'original':original,'raw':produced,
+        'source_revision':source_revision,'value_unit':well.value_unit,'depth_unit':well.depth_unit,
+        'row_start':start,'depth':depth,'original':original,'raw':produced,
         'reconstruction':output,'abstained_mask':np.asarray(reviewed['abstained_mask'],bool) if reviewed else np.zeros_like(original,bool),
         'estimated_mask':np.asarray(reviewed['estimated_mask'],bool) if reviewed else np.zeros_like(original,bool),
         'signal':np.asarray(raw['uncertainty_score'],float) if raw else None,'anomaly_score':scores,
@@ -67,7 +69,7 @@ def _safe(value):
 
 
 def metadata_json(snapshot,notes):
-    excluded={'original','raw','reconstruction','depth','signal','anomaly_score','abstained_mask','estimated_mask'}
+    excluded={'original','reference','raw','reconstruction','depth','signal','anomaly_score','abstained_mask','estimated_mask'}
     data={k:v for k,v in snapshot.items() if k not in excluded}
     data.update({'depth_from':float(snapshot['depth'][0]),'depth_to':float(snapshot['depth'][-1]),
         'shape':list(snapshot['original'].shape),'notes':notes,'persistence':'Somente sessão; exporte para preservar.',
@@ -88,18 +90,21 @@ def candidates_csv(snapshot,notes):
 
 def matrix_csv(snapshot):
     out=io.StringIO(newline='');writer=csv.writer(out,delimiter=';')
-    writer.writerow(['depth','azimuth_index','original_db','raw_db','reviewed_db','state'])
+    unit='db' if snapshot.get('value_unit')=='dB' else 'amp'
+    writer.writerow(['depth','azimuth_index',f'input_{unit}',f'raw_{unit}',f'reviewed_{unit}','state',f'reference_{unit}'])
     original=snapshot['original'];output=snapshot['reconstruction'];raw=snapshot['raw']
+    reference=snapshot.get('reference')
     for y,x in np.ndindex(original.shape):
         state='measured' if np.isfinite(original[y,x]) else ('estimated' if np.isfinite(output[y,x]) else 'missing')
         values=[original[y,x],raw[y,x] if raw is not None else np.nan,output[y,x]]
-        writer.writerow([snapshot['depth'][y],x,*[float(v) if np.isfinite(v) else '' for v in values],state])
+        truth=reference[y,x] if reference is not None else np.nan
+        writer.writerow([snapshot['depth'][y],x,*[float(v) if np.isfinite(v) else '' for v in values],state,float(truth) if np.isfinite(truth) else ''])
     return out.getvalue().encode('utf-8')
 
 
 def matrix_npz(snapshot):
     buffer=io.BytesIO()
-    np.savez_compressed(buffer,original=snapshot['original'],reconstruction=snapshot['reconstruction'],
+    np.savez_compressed(buffer,original=snapshot['original'],reference=snapshot.get('reference',np.full_like(snapshot['original'],np.nan)),reconstruction=snapshot['reconstruction'],
         raw=snapshot['raw'] if snapshot['raw'] is not None else np.full_like(snapshot['original'],np.nan),
         depth=snapshot['depth'],measured_mask=np.isfinite(snapshot['original']),estimated_mask=snapshot['estimated_mask'],
         abstained_mask=snapshot['abstained_mask'])
