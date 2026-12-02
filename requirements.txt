@@ -4,7 +4,7 @@ pytest==8.4.1
 pyarrow<25
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0+cpu
-geonexo-engine @ git+https://github.com/LuisFelipeRC1/geonexo-backend.git@7e699bd566772776c1d369966975fa9a3be764d2
+geonexo-engine @ git+https://github.com/LuisFelipeRC1/geonexo-backend.git@e00b2d995120455f750a157ef7a9924052f6c158
 reportlab==5.1.0
 Pillow==11.3.0
 pypdf==7.1.0

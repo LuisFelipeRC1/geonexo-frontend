@@ -86,3 +86,21 @@ def test_selected_copilot_opinion_belongs_to_report():
     body=' '.join(p.extract_text() for p in reader.pages)
     assert 'Parecer assistido revisado' in body
     assert 'Revisão humana recomendada para este intervalo.' in body
+
+
+def test_experiment_export_keeps_true_reference_distinct_from_masked_input():
+    snap=sample()
+    snap['parameters']['mode']='Lacuna simulada'
+    reference=np.nan_to_num(snap['original'],nan=8.)
+    snap['reference']=reference
+    rows=list(csv.DictReader(io.StringIO(matrix_csv(snap).decode()),delimiter=';'))
+    input_key=next(key for key in rows[0] if key.startswith('input_'))
+    reference_key=next(key for key in rows[0] if key.startswith('reference_'))
+    hidden=next(row for row in rows if row[input_key]=='')
+    assert hidden[reference_key]=='8.0'
+    data=np.load(io.BytesIO(matrix_npz(snap)))
+    np.testing.assert_array_equal(data['reference'],reference)
+    assert 'reference' not in json.loads(metadata_json(snap,{}))
+    text=' '.join(page.extract_text() for page in PdfReader(io.BytesIO(report_pdf(snap,{}))).pages)
+    assert 'Original verdadeiro' in text
+    assert 'Ocultadas artificialmente na entrada: 4' in text

@@ -1,9 +1,6 @@
 # Intervenções humanas indispensáveis
 
-A versão atual pode ser executada e avaliada gratuitamente, inclusive com síntese local. Hugging Face público e Streamlit já configurados.
+O Hugging Face público, o Streamlit e `GEMINI_API_KEY` já estão configurados. Uma resposta real do Gemini foi observada no aplicativo público em 2026-12-02. Nenhuma nova chave, serviço pago ou ação de deploy é exigida para usar a versão atual.
 
-Para ativar as respostas remotas do GeoNexo Copilot e permitir uma requisição real de validação, configure `GEMINI_API_KEY` nos Secrets de `geonexo.streamlit.app` com chave de um projeto Google AI Studio elegível ao nível gratuito, sem faturamento. Opcional: `GEMINI_MODEL="gemini-3.1-flash-lite"`. Não envie a chave no chat nem faça commit dela. Enquanto isso, a síntese local funciona. Esta é a única intervenção nova indispensável; uma requisição real Gemini não pode ser declarada validada antes da chave estar disponível.
-
-Antes de distribuição/comercialização do código GeoNexo, a equipe precisa definir a licença do próprio código e os direitos de distribuição. A licença CC BY 4.0 dos dados WAID não resolve essa decisão. Isso não impede testar a aplicação atual.
-
-Uma futura evolução do modelo depende da entrega científica de um bundle e avaliação pelo responsável: arquitetura, pré-processamento, licenças, split e calibração. Não bloqueia o v1. O diagnóstico já está disponível em README_JOAO_VICTOR.md no backend.
+- **Distribuição comercial:** a equipe deve definir a licença do código GeoNexo e confirmar os direitos de distribuição. A licença CC BY 4.0 dos dados WAID não substitui essa decisão. Não impede o uso e a validação da versão atual.
+- **Modelo futuro:** João Victor precisa entregar um bundle compatível e sua avaliação científica antes de substituir o v1. Encaminhe a ele o [relatório técnico](https://github.com/LuisFelipeRC1/geonexo-backend/blob/main/README_JOAO_VICTOR.md). A evolução depende de arquitetura, pré-processamento, licenças, split e calibração; o v1 segue funcional.
