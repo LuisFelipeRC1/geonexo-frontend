@@ -37,7 +37,7 @@ try:
     print("image zoom: opens and closes")
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Produtividade')]").click()
     assert driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")
-    assert "IA de texto: Gemini" in driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
+    assert "IA de texto: Groq" in driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
     driver.save_screenshot(str(ROOT / "docs/screenshots/frontend-premium/integrated-productivity.png"))
     print("productivity: real image and Copilot model identity")
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Incerteza')]").click()
@@ -133,7 +133,7 @@ try:
     wait.until(lambda _: active_frame("tatu22") and driver.find_elements(By.CSS_SELECTOR, ".response-origin"))
     copilot = driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
     origin = driver.find_element(By.CSS_SELECTOR, ".response-origin").text
-    assert origin in {"Interpretação da IA · Gemini", "Síntese local · sem IA externa"}
+    assert origin in {"Interpretação da IA · Groq", "Síntese local · sem IA externa"}
     assert "posições em aberto" in copilot
     print("copilot response:", origin)
     errors = [item for item in driver.get_log("browser") if item["level"] == "SEVERE"]
