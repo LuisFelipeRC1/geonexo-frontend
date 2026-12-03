@@ -224,6 +224,9 @@ def run():
     files={wid:core._source_options(wid) for wid in options}
     intervals={f"{ctx['wid']}|{ctx['source']}":_intervals(ctx)}
     event=geonexo_premium(view,options,files,intervals,key='premium-'+ctx['key'])
-    if handle_event(event,snapshot,ctx):st.rerun()
+    changed=handle_event(event,snapshot,ctx)
+    # The component already keeps the pending question visible and polls for the
+    # result. A second immediate rerun remounts its iframe during the request.
+    if changed and event['type'] not in ('ask_copilot','poll_copilot'):st.rerun()
     if st.session_state.get('premium_import_open'):_import_dialog()
     if st.session_state.get('mvp_report_open'):_report_dialog(snapshot,ctx)

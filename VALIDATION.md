@@ -214,3 +214,7 @@ Após o commit inicial, a sessão pública mostrou o novo frontend, mas apresent
 ### Conferência pública após a atualização
 
 O commit `d6617af` passou no CI de push. Após o Streamlit indicar **Updated app**, uma sessão nova em `https://geonexo.streamlit.app/` carregou o V2 em CPU e respondeu à pergunta pública “Resuma as medições deste intervalo.” A imagem, a fila de revisão e os indicadores permaneceram visíveis enquanto o Copilot mostrava “Preparando resposta”; depois a resposta apareceu diretamente sob a pergunta, sem selo de autoria repetido, e o campo voltou ao estado pronto. A identidade do provedor configurado continuou visível no contexto do painel. Duas perguntas consecutivas foram verificadas no Docker; na sessão pública foi concluída uma pergunta.
+
+### Redução da tela branca durante a pergunta
+
+O envio da pergunta provocava duas execuções consecutivas do Streamlit: uma pelo evento do componente e outra por `st.rerun()` explícito. Como a conversa já mantém o estado de espera no React e consulta o resultado periodicamente, a segunda execução foi retirada apenas de `ask_copilot` e `poll_copilot`. Os demais eventos continuam com atualização imediata. No servidor local, 96 testes Python e o percurso no navegador passaram; a observação contínua da segunda requisição mediu **0,00 s** de ausência da estação durante 12 segundos. A medição local não garante que uma instabilidade da conexão no Streamlit Cloud nunca cause um branco temporário.

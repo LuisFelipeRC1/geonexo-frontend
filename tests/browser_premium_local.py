@@ -138,9 +138,29 @@ try:
     print("copilot response: paired with its question, no per-message attribution")
     driver.find_element(By.CSS_SELECTOR, "textarea[aria-label='Mensagem para o Copilot']").send_keys("Quais regiões devo revisar primeiro?")
     driver.find_element(By.CSS_SELECTOR, "button[aria-label='Enviar mensagem']").click()
+    blank_since = None
+    longest_blank = 0.0
+    watch_until = time.monotonic() + 12
+    while time.monotonic() < watch_until:
+        visible = active_frame("tatu22") and bool(driver.find_elements(By.CSS_SELECTOR, ".app-shell"))
+        now = time.monotonic()
+        if visible:
+            if blank_since is not None:
+                longest_blank = max(longest_blank, now - blank_since)
+                blank_since = None
+        elif blank_since is None:
+            blank_since = now
+        if visible and len(driver.find_elements(By.CSS_SELECTOR, ".copilot-turn .chat-response")) == 2:
+            break
+        time.sleep(0.1)
+    if blank_since is not None:
+        longest_blank = max(longest_blank, time.monotonic() - blank_since)
+    assert longest_blank < 1.0, f"workspace disappeared for {longest_blank:.2f}s"
+    print(f"copilot request: longest workspace gap {longest_blank:.2f}s")
     wait.until(lambda _: active_frame("tatu22") and len(driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")) == 2)
     assert driver.find_element(By.CSS_SELECTOR, ".app-shell").is_displayed()
-    assert "Preparando resposta" in driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")[1].text
+    assert ("Preparando resposta" in driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")[1].text
+            or driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")[1].find_elements(By.CSS_SELECTOR, ".chat-response"))
     wait.until(lambda _: active_frame("tatu22") and len(driver.find_elements(By.CSS_SELECTOR, ".copilot-turn .chat-response")) == 2)
     turns = driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")
     assert "Resuma as medições" in turns[0].text and "Quais regiões" in turns[1].text
