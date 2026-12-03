@@ -48,15 +48,21 @@ def model_config():
     try:secrets=dict(st.secrets)
     except StreamlitSecretNotFoundError:secrets={}
     repo,rev,token=resolve_model_config(secrets)
-    filename=secrets.get('GEONEXO_MODEL_FILENAME') or os.getenv('GEONEXO_MODEL_FILENAME','geonexo_unet_v2.pt')
-    if filename not in ('geonexo_cnn_v1.pt','geonexo_unet_v2.pt'):
-        raise ValueError('GEONEXO_MODEL_FILENAME inválido')
-    # A revision is pinned by default for v2; explicit secrets/env still allow
-    # a future compatible bundle or a controlled rollback to v1.
-    if not (secrets.get('GEONEXO_MODEL_REVISION') or os.getenv('GEONEXO_MODEL_REVISION')):
-        rev=V2_REVISION if filename=='geonexo_unet_v2.pt' else 'main'
+    profile=str(secrets.get('GEONEXO_MODEL_PROFILE') or os.getenv('GEONEXO_MODEL_PROFILE','v2')).casefold()
+    # The deployed app had legacy v1 filename/revision settings. An explicit
+    # release profile prevents those settings from silently selecting v1.
+    if profile=='v2':
+        filename='geonexo_unet_v2.pt';rev=V2_REVISION
+    elif profile=='v1':
+        filename='geonexo_cnn_v1.pt';rev='main'
+    elif profile=='custom':
+        filename=secrets.get('GEONEXO_MODEL_FILENAME') or os.getenv('GEONEXO_MODEL_FILENAME','geonexo_unet_v2.pt')
+        if filename not in ('geonexo_cnn_v1.pt','geonexo_unet_v2.pt'):
+            raise ValueError('GEONEXO_MODEL_FILENAME inválido')
+    else:
+        raise ValueError('GEONEXO_MODEL_PROFILE inválido')
     model_path=secrets.get('GEONEXO_MODEL_PATH') or os.getenv('GEONEXO_MODEL_PATH')
-    return repo,st.session_state.get('model_revision',rev),token,filename,model_path
+    return repo,rev,token,filename,model_path
 
 
 def active_model():

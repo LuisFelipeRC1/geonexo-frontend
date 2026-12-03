@@ -18,12 +18,18 @@ def test_model_config_reads_streamlit_secrets_and_environment():
 
 
 def test_public_v2_pin_and_explicit_v1_rollback(monkeypatch):
-    for key in ('GEONEXO_MODEL_REPO_ID','GEONEXO_MODEL_REVISION','GEONEXO_MODEL_FILENAME','GEONEXO_MODEL_PATH'):
+    for key in ('GEONEXO_MODEL_REPO_ID','GEONEXO_MODEL_REVISION','GEONEXO_MODEL_FILENAME','GEONEXO_MODEL_PATH','GEONEXO_MODEL_PROFILE'):
         monkeypatch.delenv(key,raising=False)
     repo,revision,_,filename,path=runtime.model_config()
     assert (repo,revision,filename,path)==(
         'LuisFelipeRC/geonexo-models',runtime.V2_REVISION,'geonexo_unet_v2.pt',None)
+    # Stale v1 settings must not override the authorized v2 release.
     monkeypatch.setenv('GEONEXO_MODEL_FILENAME','geonexo_cnn_v1.pt')
+    monkeypatch.setenv('GEONEXO_MODEL_REVISION','main')
+    assert runtime.model_config()[1:4]==(runtime.V2_REVISION,None,'geonexo_unet_v2.pt')
+    monkeypatch.setenv('GEONEXO_MODEL_PROFILE','v1')
+    assert runtime.model_config()[1:4]==('main',None,'geonexo_cnn_v1.pt')
+    monkeypatch.setenv('GEONEXO_MODEL_PROFILE','custom')
     assert runtime.model_config()[1:4]==('main',None,'geonexo_cnn_v1.pt')
 
 
