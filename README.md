@@ -37,6 +37,12 @@ O backend é instalado como `geonexo-engine` por revisão fixa, no mesmo process
 ```powershell
 python -m pip install -r requirements.txt
 streamlit run app.py
+```
+
+Para executar a suíte local, instale também as dependências de desenvolvimento (PDF e pytest):
+
+```powershell
+python -m pip install -r requirements-dev.txt
 python -m pytest -q
 python validate_app.py
 ```

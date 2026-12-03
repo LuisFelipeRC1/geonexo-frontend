@@ -10,6 +10,9 @@ RUN apt-get update \
     && apt-get purge -y --auto-remove git \
     && rm -rf /tmp/wheels \
     && rm -rf /var/lib/apt/lists/*
-COPY . .
+COPY *.py ./
+COPY .streamlit/config.toml .streamlit/config.toml
+COPY frontend_premium/dist/component/ frontend_premium/dist/component/
+COPY frontend_premium/streamlit_component/ frontend_premium/streamlit_component/
 EXPOSE 8501
 CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501"]
