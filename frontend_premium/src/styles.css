@@ -2457,6 +2457,17 @@ main {
   flex: 1;
   overflow: auto;
   padding: 14px;
+  min-width: 0;
+}
+.copilot-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.copilot-turn .chat-response {
+  margin-bottom: 0;
 }
 .copilot-insights,
 .chat-response {
@@ -2486,19 +2497,7 @@ main {
   color: var(--primary-foreground);
   font-size: 10px;
   line-height: 1.6;
-}
-.response-origin {
-  width: fit-content;
-  padding: 3px 6px;
-  border-radius: 3px;
-  background: var(--secondary);
-  color: var(--primary);
-  font-size: 8px;
-  font-weight: 650;
-}
-.response-origin.is-gemini {
-  background: var(--brand-deep);
-  color: white;
+  overflow-wrap: anywhere;
 }
 .response-summary {
   font-weight: 650;

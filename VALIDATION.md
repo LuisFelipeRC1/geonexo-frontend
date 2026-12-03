@@ -202,3 +202,9 @@ A prévia 3D passou do diálogo Streamlit para o painel Reconstrução: a seleç
 ### Verificação pública do painel 3D — 2026-12-03
 
 O commit `7cee9cf` foi enviado à `main` e o CI de push concluiu com sucesso. O Streamlit público já servia o novo bundle React, mas a sessão Python antiga ainda não reconhecia o evento `set_cylinder_view`; por isso o aplicativo foi reiniciado pelo painel Manage app. Após o reinício, a sessão real em `https://geonexo.streamlit.app/` mostrou o modelo `geonexo-unet-v2-cpu`, abriu a prévia 3D inline sem diálogo, alternou para **Incerteza do modelo** com explicação de `risk_db` e voltou às quatro imagens 2D. O gráfico 3D ficou visualmente presente no painel, com controles de rotação, zoom, restauração e exportação. A página pública foi deixada aberta em Visão 3D para avaliação do operador.
+
+## Conversa do Copilot — validação local de 2026-12-03
+
+Cada pergunta agora mantém sua resposta no mesmo turno. A chamada ao provedor textual é executada em segundo plano; enquanto aguarda, o painel mostra a pergunta e o estado de processamento sem ocultar a estação de análise. A indicação repetida de quem respondeu foi retirada de cada mensagem; a identidade do provedor configurado continua visível uma vez no cabeçalho contextual e a origem continua registrada no parecer do relatório. O histórico da sessão mantém os oito turnos mais recentes por análise, sem incluir perguntas anteriores no payload externo.
+
+Testes locais: 95 Python e 22 React aprovados; TypeScript e Vite aprovados. `tests/browser_premium_local.py` verificou duas perguntas reais consecutivas no Docker, preservação da primeira resposta, tela visível durante a segunda espera, ausência do selo repetido, ausência de erros graves no console e viewport de notebook sem transbordamento. O teste percorreu também reconstrução, lacuna natural, incerteza, revisão e PDF. A publicação pública requer conferência separada após o deploy.

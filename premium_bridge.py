@@ -31,7 +31,7 @@ def _json(value):
     return value
 
 
-def component_snapshot(snapshot, ctx, saved, notes=None, copilot=None):
+def component_snapshot(snapshot, ctx, saved, notes=None, copilot=None, copilot_history=None, copilot_pending=False):
     """No fixtures or scientific calculations; images derive from the active Python analysis."""
     notes=notes or {}
     mode={'Imagem original':'complete','Lacuna simulada':'simulated_gap','Lacuna natural':'natural_gap'}[ctx['mode']]
@@ -104,7 +104,9 @@ def component_snapshot(snapshot, ctx, saved, notes=None, copilot=None):
             'integrity':stats,'reference_available':bool(evidence['reference_available']),
             'experimental_metrics':snapshot.get('experimental_metrics'),
             'candidates':candidates,'images':images,'review_policy':selected,'review_policies':policies,
-            'deterministic_insights':insights,'copilot':copilot,'limitations':[snapshot['limitations']],
+            'deterministic_insights':insights,'copilot':copilot,
+            'copilot_history':copilot_history or [],'copilot_pending':copilot_pending,
+            'limitations':[snapshot['limitations']],
             'risk_summary':risk_summary,'recommended_thresholds':presets or None,
             'reconstruction_class':snapshot.get('reconstruction_class'),
             'high_risk_mask':snapshot.get('high_risk_mask'),

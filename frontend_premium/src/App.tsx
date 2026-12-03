@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
 import {
@@ -29,6 +29,7 @@ import type {
   AnalysisSnapshot,
   ComponentMode,
   CopilotResponse,
+  CopilotTurn,
   Interval,
   ReviewCandidate,
   ReviewState,
@@ -950,10 +951,6 @@ function EvidenceValues({ response }: { response: CopilotResponse }) {
   ) : null;
 }
 
-function responseOrigin(response: CopilotResponse): string {
-  return response.origin === "Groq" || response.origin === "Gemini" ? response.origin : "Síntese local";
-}
-
 function safeDiagnostics(response: CopilotResponse): string[] {
   const allowed = new Set(["failure_category", "attempts", "elapsed_ms", "http_status", "finish_reason"]);
   return Object.entries(response.diagnostics ?? {})
@@ -985,9 +982,39 @@ function CopilotPanel({
   demo: boolean;
 }) {
   const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
+  const [previewMessages, setPreviewMessages] = useState<string[]>([]);
+  const [pendingQuestion, setPendingQuestion] = useState<{ text: string; previousLastId: string | null } | null>(null);
   const [previewState, setPreviewState] = useState<PreviewCopilotState>("idle");
-  const response = snapshot?.copilot ?? null;
+  const history = snapshot?.copilot_history ?? [];
+  const latest = history.at(-1)?.response ?? snapshot?.copilot ?? null;
+  const busy = processing || Boolean(snapshot?.copilot_pending) || Boolean(pendingQuestion);
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const scrollKey = `${history.length}|${history.at(-1)?.response?.answer ?? ""}|${pendingQuestion?.text ?? ""}|${previewMessages.length}`;
+  useEffect(() => {
+    if (conversationRef.current && (history.length || pendingQuestion || previewMessages.length)) {
+      conversationRef.current.scrollTop = conversationRef.current.scrollHeight;
+    }
+  }, [scrollKey]);
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+  useEffect(() => {
+    if (!snapshot?.copilot_pending || demo) return;
+    const timer = window.setInterval(() => onEventRef.current("poll_copilot", {}), 1500);
+    return () => window.clearInterval(timer);
+  }, [snapshot?.copilot_pending, contextKey, demo]);
+  useEffect(() => {
+    if (pendingQuestion && history.at(-1)?.request_id !== pendingQuestion.previousLastId &&
+        history.at(-1)?.question === pendingQuestion.text) setPendingQuestion(null);
+  }, [history, pendingQuestion]);
+  const turns: CopilotTurn[] = history.length
+    ? history
+    : demo
+      ? previewMessages.map((message, index) => ({ request_id: `preview-${index}`, question: message }))
+      : latest
+        ? [{ request_id: "legacy", question: "", response: latest }]
+        : [];
+  const optimistic = pendingQuestion && (history.at(-1)?.request_id ?? null) === pendingQuestion.previousLastId
+    ? pendingQuestion.text : null;
   const previewStates: SelectOption[] = [
     { value: "idle", label: "Aguardando pergunta" },
     { value: "processing", label: "Gemini processando · simulação" },
@@ -996,28 +1023,29 @@ function CopilotPanel({
     { value: "error", label: "Erro · simulação" },
     { value: "empty", label: "Sem resposta · simulação" },
   ];
-  const stateLabel = processing
-    ? "Copilot processando"
-    : response
-      ? responseOrigin(response)
+  const stateLabel = busy
+    ? "Respondendo..."
+    : latest
+      ? "Pronto"
       : error
         ? "Erro"
         : demo
           ? {
               idle: "Prévia",
-              processing: "Gemini processando · simulação",
-              gemini: "Gemini · estado demonstrativo",
-              local: "Síntese local · estado demonstrativo",
+              processing: "Processando · simulação",
+              gemini: "Resposta · simulação",
+              local: "Resposta local · simulação",
               error: "Erro · estado demonstrativo",
               empty: "Resposta vazia · estado demonstrativo",
             }[previewState]
-          : messages.length
-            ? "Aguardando resposta do Python"
+          : turns.length
+            ? "Pronto"
             : snapshot ? "Pronto para pergunta" : "Aguardando análise";
   const visibleRegion = candidates.find((candidate) => String(candidate.region_id) === selected);
 
   useEffect(() => {
-    setMessages([]);
+    setPreviewMessages([]);
+    setPendingQuestion(null);
     setQuestion("");
     setPreviewState("idle");
   }, [contextKey]);
@@ -1025,8 +1053,9 @@ function CopilotPanel({
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = question.trim();
-    if (!text || !snapshot) return;
-    setMessages((current) => [...current, text]);
+    if (!text || !snapshot || busy) return;
+    if (demo) setPreviewMessages((current) => [...current, text]);
+    else setPendingQuestion({ text, previousLastId: history.at(-1)?.request_id ?? null });
     onEvent("ask_copilot", { question: text, selected_region_id: selected });
     setQuestion("");
   };
@@ -1075,7 +1104,7 @@ function CopilotPanel({
           />
         </label>
       )}
-      <div className="copilot-conversation" role="log" aria-live="polite">
+      <div className="copilot-conversation" role="log" aria-live="polite" ref={conversationRef}>
         {snapshot?.deterministic_insights?.length ? (
           <section className="copilot-insights" aria-label="Insights determinísticos">
             <span className="assistant-eyebrow">INDICADORES CALCULADOS · SEM IA DE TEXTO</span>
@@ -1093,16 +1122,12 @@ function CopilotPanel({
             }
           />
         )}
-        {messages.map((message, index) => (
-          <div className="chat-message is-user" key={`${index}-${message}`}>
-            <p>{message}</p>
-          </div>
-        ))}
-        {response && (
+        {turns.map((turn) => {
+          const response = turn.response;
+          return <div className="copilot-turn" key={turn.request_id}>
+            {turn.question && <div className="chat-message is-user"><p>{turn.question}</p></div>}
+            {response && (
           <section className="chat-response">
-            <span className={`response-origin ${response.origin === "Gemini" ? "is-gemini" : ""}`}>
-              {response.origin === "Síntese local" ? "Síntese local · sem IA externa" : `Interpretação da IA · ${responseOrigin(response)}`}
-            </span>
             <p>{response.answer}</p>
             <EvidenceValues response={response} />
             {response.recommended_actions?.map((action, index) => {
@@ -1149,9 +1174,7 @@ function CopilotPanel({
               className="button button-quiet"
               onClick={() =>
                 onEvent("include_copilot_in_report", {
-                  answer: response.answer,
-                  summary: response.summary ?? null,
-                  origin: response.origin,
+                  request_id: turn.request_id,
                 })
               }
             >
@@ -1159,46 +1182,41 @@ function CopilotPanel({
               Incluir no relatório
             </button>
           </section>
-        )}
+            )}
+            {turn.error && <div className="copilot-state error-state" role="alert">{turn.error}</div>}
+            {!response && !turn.error && <div className="copilot-state" role="status"><Activity aria-hidden="true" />Preparando resposta... A análise continua disponível.</div>}
+          </div>;
+        })}
+        {optimistic && <div className="copilot-turn"><div className="chat-message is-user"><p>{optimistic}</p></div><div className="copilot-state" role="status"><Activity aria-hidden="true" />Preparando resposta... A análise continua disponível.</div></div>}
         {error && (
           <div className="copilot-state error-state" role="alert">
             A solicitação não foi concluída. Detalhes seguros podem ser enviados nos diagnostics.
           </div>
         )}
-        {!response && !error && (processing || previewState === "processing") && (
+        {!turns.length && !optimistic && !error && (processing || previewState === "processing") && (
           <div className="copilot-state" role="status">
             <Activity aria-hidden="true" />
             Copilot processando; os insights determinísticos continuam disponíveis.
           </div>
         )}
-        {!response && !error && demo && previewState === "gemini" && (
+        {!turns.length && !error && demo && previewState === "gemini" && (
           <div className="copilot-state" role="status">
             Estado demonstrativo: Gemini disponível. Nenhuma chamada foi realizada.
           </div>
         )}
-        {!response && !error && demo && previewState === "local" && (
+        {!turns.length && !error && demo && previewState === "local" && (
           <div className="copilot-state" role="status">
             Estado demonstrativo de síntese local. Esta mensagem não veio do backend.
           </div>
         )}
-        {!response && !error && demo && previewState === "error" && (
+        {!turns.length && !error && demo && previewState === "error" && (
           <div className="copilot-state error-state" role="status">
             Estado demonstrativo de erro; não houve chamada externa.
           </div>
         )}
-        {!response && !error && demo && previewState === "empty" && (
+        {!turns.length && !error && demo && previewState === "empty" && (
           <div className="copilot-state" role="status">
             Estado demonstrativo: resposta vazia. Nenhuma chamada foi realizada.
-          </div>
-        )}
-        {!response && messages.length > 0 && !processing && !demo && (
-          <div className="copilot-state" role="status">
-            Pergunta enviada ao Python; aguardando retorno do componente.
-          </div>
-        )}
-        {!response && messages.length > 0 && !processing && demo && (
-          <div className="copilot-state" role="status">
-            Pergunta registrada na prévia. Nenhuma conexão com Python ou Gemini foi realizada.
           </div>
         )}
       </div>
@@ -1218,7 +1236,7 @@ function CopilotPanel({
           }}
           placeholder={snapshot ? "Pergunte sobre esta análise..." : "Aguardando análise..."}
           aria-label="Mensagem para o Copilot"
-          disabled={!snapshot || processing}
+          disabled={!snapshot || busy}
           rows={2}
         />
         <div className="composer-footer">
@@ -1230,7 +1248,7 @@ function CopilotPanel({
             className="button button-primary send-button"
             type="submit"
             aria-label="Enviar mensagem"
-            disabled={!question.trim() || !snapshot || processing}
+            disabled={!question.trim() || !snapshot || busy}
           >
             <ArrowUp aria-hidden="true" />
           </button>

@@ -1280,7 +1280,7 @@ def _validated_reply(reply, evidence, intent=None, selected_alert_id=None):
     return (interpretation, recommendation), None, metadata
 
 
-def answer(snapshot, question, selected_id=None, api_key=None, model=None, client_factory=None):
+def answer(snapshot, question, selected_id=None, api_key=None, model=None, client_factory=None, provider_override=None):
     evidence = public_evidence(snapshot)
     if evidence is None:
         local = _include_selected_alert(local_evidence(snapshot), snapshot, selected_id)
@@ -1291,7 +1291,7 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
     evidence = _include_selected_alert(evidence, snapshot, selected_id)
     fallback = local_answer(evidence, question, selected_id)
 
-    provider = str(_setting("COPILOT_PROVIDER", "gemini") or "gemini").strip().casefold()
+    provider = str(provider_override or _setting("COPILOT_PROVIDER", "gemini") or "gemini").strip().casefold()
     if provider not in {"gemini", "groq"}:
         return {
             **fallback,
@@ -1315,7 +1315,7 @@ def answer(snapshot, question, selected_id=None, api_key=None, model=None, clien
             response["diagnostics"] = {**diagnostics, "provider": provider_name}
         return response
 
-    key = api_key or _setting(key_setting)
+    key = api_key if api_key is not None else _setting(key_setting)
     if not key:
         return local(
             f"{key_setting} não encontrado na configuração.",

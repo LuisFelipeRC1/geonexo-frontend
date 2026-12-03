@@ -73,6 +73,13 @@ export interface CopilotResponse {
   diagnostics?: Record<string, unknown>;
 }
 
+export interface CopilotTurn {
+  request_id: string;
+  question: string;
+  response?: CopilotResponse | null;
+  error?: string | null;
+}
+
 export type AnalysisImageKey =
   | "original"
   | "incomplete"
@@ -137,6 +144,8 @@ export interface AnalysisSnapshot {
   review_policies?: Array<{ id: string; label: string }>;
   deterministic_insights?: string[];
   copilot?: CopilotResponse | null;
+  copilot_history?: CopilotTurn[];
+  copilot_pending?: boolean;
   limitations?: string[];
   source?: string;
   source_revision?: string | null;
@@ -163,6 +172,7 @@ export type UIEventType =
   | "save_note"
   | "review_region"
   | "ask_copilot"
+  | "poll_copilot"
   | "include_copilot_in_report"
   | "import_csv"
   | "export_report";

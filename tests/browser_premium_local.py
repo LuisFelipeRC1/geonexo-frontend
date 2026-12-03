@@ -6,7 +6,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.edge.options import Options
 from selenium.webdriver.edge.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException, WebDriverException
 
 ROOT = Path(__file__).resolve().parents[1]
 options = Options()
@@ -54,7 +54,7 @@ try:
             driver.switch_to.default_content()
             driver.switch_to.frame(driver.find_element(By.TAG_NAME, "iframe"))
             return expected in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
-        except (NoSuchElementException, StaleElementReferenceException):
+        except (NoSuchElementException, StaleElementReferenceException, WebDriverException):
             return False
     wait.until(lambda _: active_frame("tatu22") and "Imagem completa" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text and len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) == 1)
     assert len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) == 1
@@ -131,12 +131,20 @@ try:
     driver.find_element(By.XPATH, "//nav[@aria-label='Telas principais']//button[contains(., 'Produtividade')]").click()
     driver.find_element(By.CSS_SELECTOR, "textarea[aria-label='Mensagem para o Copilot']").send_keys("Resuma as medições e as regiões em aberto neste intervalo.")
     driver.find_element(By.CSS_SELECTOR, "button[aria-label='Enviar mensagem']").click()
-    wait.until(lambda _: active_frame("tatu22") and driver.find_elements(By.CSS_SELECTOR, ".response-origin"))
+    wait.until(lambda _: active_frame("tatu22") and driver.find_elements(By.CSS_SELECTOR, ".copilot-turn .chat-response"))
     copilot = driver.find_element(By.CSS_SELECTOR, ".copilot-panel").text
-    origin = driver.find_element(By.CSS_SELECTOR, ".response-origin").text
-    assert origin in {"Interpretação da IA · Groq", "Síntese local · sem IA externa"}
+    assert not driver.find_elements(By.CSS_SELECTOR, ".response-origin")
     assert "posições em aberto" in copilot
-    print("copilot response:", origin)
+    print("copilot response: paired with its question, no per-message attribution")
+    driver.find_element(By.CSS_SELECTOR, "textarea[aria-label='Mensagem para o Copilot']").send_keys("Quais regiões devo revisar primeiro?")
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Enviar mensagem']").click()
+    wait.until(lambda _: active_frame("tatu22") and len(driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")) == 2)
+    assert driver.find_element(By.CSS_SELECTOR, ".app-shell").is_displayed()
+    assert "Preparando resposta" in driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")[1].text
+    wait.until(lambda _: active_frame("tatu22") and len(driver.find_elements(By.CSS_SELECTOR, ".copilot-turn .chat-response")) == 2)
+    turns = driver.find_elements(By.CSS_SELECTOR, ".copilot-turn")
+    assert "Resuma as medições" in turns[0].text and "Quais regiões" in turns[1].text
+    print("copilot conversation: two paired turns; workspace remained visible while waiting")
     errors = [item for item in driver.get_log("browser") if item["level"] == "SEVERE"]
     assert not errors, errors
     print("browser console: no severe errors")

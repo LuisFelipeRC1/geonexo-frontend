@@ -243,7 +243,8 @@ describe("premium frontend preview and contracts", () => {
       "Maior cobertura",
     );
     openScreen("Produtividade");
-    expect(container.querySelector(".response-origin")?.textContent).toBe("Interpretação da IA · Gemini");
+    expect(screen.getByText("Interpretação complementar.")).toBeTruthy();
+    expect(container.querySelector(".response-origin")).toBeNull();
     expect(screen.getByText("0,041")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Mostrar mapa de desvios" }));
     expect(container.querySelector('img[alt*="deviation"]')?.getAttribute("src")).toBe(
@@ -254,8 +255,28 @@ describe("premium frontend preview and contracts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Incluir no relatório" }));
     expect(onEvent.mock.calls[1][0]).toMatchObject({
       type: "include_copilot_in_report",
-      payload: { answer: "Interpretação complementar.", origin: "Gemini" },
+      payload: { request_id: "legacy" },
     });
+  });
+
+  it("keeps each Copilot answer below its question while the next answer is pending", () => {
+    const snapshot: AnalysisSnapshot = {
+      ...demoSnapshot,
+      copilot_pending: true,
+      copilot_history: [
+        { request_id: "first", question: "Primeira pergunta", response: { answer: "Primeira resposta", origin: "Groq" } },
+        { request_id: "second", question: "Segunda pergunta", response: null },
+      ],
+    };
+    const { container } = render(<App snapshot={snapshot} mode="streamlit" />);
+    openScreen("Produtividade");
+    const turns = container.querySelectorAll(".copilot-turn");
+    expect(turns).toHaveLength(2);
+    expect(turns[0].textContent).toContain("Primeira pergunta");
+    expect(turns[0].textContent).toContain("Primeira resposta");
+    expect(turns[1].textContent).toContain("Segunda pergunta");
+    expect(turns[1].textContent).toContain("Preparando resposta");
+    expect(screen.getByRole("textbox", { name: "Mensagem para o Copilot" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("emits uniquely identified review and Copilot events tied to the active analysis", () => {
@@ -282,7 +303,7 @@ describe("premium frontend preview and contracts", () => {
     });
     expect(review.event_id).not.toBe(question.event_id);
     expect(review.context_key).toContain(demoSnapshot.well_id);
-    expect(screen.getByText(/Pergunta registrada na prévia/)).toBeTruthy();
+    expect(screen.getByText("O que devo revisar primeiro?")).toBeTruthy();
   });
 
   it("sends Copilot questions with Enter and leaves Shift+Enter available for newlines", () => {
@@ -431,7 +452,8 @@ describe("premium frontend preview and contracts", () => {
     };
     render(<App snapshot={withFallback} mode="streamlit" />);
 
-    expect(screen.getByText("Síntese local · sem IA externa")).toBeTruthy();
+    expect(screen.getByText("Resposta determinística fornecida pelo Python.")).toBeTruthy();
+    expect(screen.queryByText("Síntese local · sem IA externa")).toBeNull();
     expect(screen.getByText("A IA configurada não forneceu uma interpretação validada; síntese local aplicada.")).toBeTruthy();
     expect(screen.getByText(/failure_category: http_503/)).toBeTruthy();
     expect(screen.queryByText("must-not-render")).toBeNull();

@@ -2,15 +2,37 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import streamlit as st
 
 import mvp_workspace as core
-from copilot import answer as copilot_answer
+from copilot import _setting, answer as copilot_answer, provider_identity
 from cylinder_preview import LAYERS, build_cylinder_figure
 from frontend_premium.streamlit_component import geonexo_premium
 from premium_bridge import component_snapshot
 
 MODES={'complete':'Imagem original','simulated_gap':'Lacuna simulada','natural_gap':'Lacuna natural'}
+COPILOT_EXECUTOR=ThreadPoolExecutor(max_workers=2,thread_name_prefix='geonexo-copilot')
+
+
+def _collect_copilot_jobs():
+    """Move finished responses into their question turns on the Streamlit thread."""
+    jobs=st.session_state.setdefault('premium_copilot_jobs',{})
+    histories=st.session_state.setdefault('premium_copilot_history',{})
+    for analysis_id,job in list(jobs.items()):
+        if not job['future'].done():continue
+        turn=next((item for item in histories.get(analysis_id,[]) if item['request_id']==job['request_id']),None)
+        try:
+            response=job['future'].result()
+        except Exception:
+            response=None
+            if turn is not None:turn['error']='Não foi possível concluir esta pergunta. Tente novamente.'
+        if response is not None and turn is not None:
+            turn['response']=response
+            st.session_state.setdefault('premium_copilot',{})[analysis_id]=response
+        elif turn is not None and not turn['error']:
+            turn['error']='A resposta veio vazia. Tente novamente.'
+        del jobs[analysis_id]
 
 
 @st.dialog('Importar CSV acústico')
@@ -134,12 +156,28 @@ def handle_event(event,snapshot,ctx):
         question=payload.get('question')
         if not isinstance(question,str) or not question.strip() or len(question)>1000:return False
         if region and region not in candidates:return False
+        jobs=st.session_state.setdefault('premium_copilot_jobs',{})
+        if snapshot['analysis_id'] in jobs:return False
         selected=candidates[region]['region_id'] if region else None
-        response=copilot_answer(snapshot,question,selected)
-        st.session_state.setdefault('premium_copilot',{})[snapshot['analysis_id']]=response
+        identity=provider_identity(snapshot)
+        provider=identity['provider'].casefold()
+        key_name='GROQ_API_KEY' if provider=='groq' else 'GEMINI_API_KEY'
+        api_key=_setting(key_name,'') if identity['external_allowed'] else ''
+        history=st.session_state.setdefault('premium_copilot_history',{}).setdefault(snapshot['analysis_id'],[])
+        history.append({'request_id':event_id,'question':question.strip(),'response':None,'error':None})
+        del history[:-8]
+        jobs[snapshot['analysis_id']]={
+            'request_id':event_id,
+            'future':COPILOT_EXECUTOR.submit(copilot_answer,snapshot,question.strip(),selected,
+                                             api_key,identity['model'],None,provider),
+        }
         return True
+    if kind=='poll_copilot':
+        return False
     if kind=='include_copilot_in_report':
-        response=st.session_state.get('premium_copilot',{}).get(snapshot['analysis_id'])
+        request_id=payload.get('request_id')
+        history=st.session_state.get('premium_copilot_history',{}).get(snapshot['analysis_id'],[])
+        response=next((item['response'] for item in history if item['request_id']==request_id),None) if request_id else st.session_state.get('premium_copilot',{}).get(snapshot['analysis_id'])
         if not response:return False
         st.session_state['mvp_report_selection_'+snapshot['analysis_id']]={'text':response['answer'],'origin':response['origin']}
         return True
@@ -168,9 +206,12 @@ def run():
         auto_keys.add(ctx['key'])
         core._run_analysis(ctx)
     snapshot,saved,_=core._current(ctx)
+    _collect_copilot_jobs()
     notes=st.session_state.setdefault('mvp_notes',{}).setdefault(ctx['key'],{})
     response=st.session_state.get('premium_copilot',{}).get(snapshot['analysis_id'])
-    view=component_snapshot(snapshot,ctx,saved,notes,response)
+    history=st.session_state.get('premium_copilot_history',{}).get(snapshot['analysis_id'],[])
+    pending=snapshot['analysis_id'] in st.session_state.get('premium_copilot_jobs',{})
+    view=component_snapshot(snapshot,ctx,saved,notes,response,history,pending)
     cylinder=st.session_state.get('premium_cylinder_view')
     if cylinder and cylinder['analysis_id']==snapshot['analysis_id'] and cylinder['view']=='3d':
         figure=build_cylinder_figure(snapshot,cylinder['layer'],cylinder['alerts'])
