@@ -983,7 +983,7 @@ function CopilotPanel({
 }) {
   const [question, setQuestion] = useState("");
   const [previewMessages, setPreviewMessages] = useState<string[]>([]);
-  const [pendingQuestion, setPendingQuestion] = useState<{ text: string; previousLastId: string | null } | null>(null);
+  const [pendingQuestion, setPendingQuestion] = useState<{ text: string; requestId: string; selectedRegion: string | null } | null>(null);
   const [previewState, setPreviewState] = useState<PreviewCopilotState>("idle");
   const history = snapshot?.copilot_history ?? [];
   const latest = history.at(-1)?.response ?? snapshot?.copilot ?? null;
@@ -998,13 +998,14 @@ function CopilotPanel({
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   useEffect(() => {
-    if (!snapshot?.copilot_pending || demo) return;
-    const timer = window.setInterval(() => onEventRef.current("poll_copilot", {}), 1500);
+    if ((!snapshot?.copilot_pending && !pendingQuestion) || demo) return;
+    const timer = window.setInterval(() => onEventRef.current("poll_copilot", pendingQuestion
+      ? { request_id: pendingQuestion.requestId, question: pendingQuestion.text, selected_region_id: pendingQuestion.selectedRegion }
+      : {}), 5000);
     return () => window.clearInterval(timer);
-  }, [snapshot?.copilot_pending, contextKey, demo]);
+  }, [snapshot?.copilot_pending, pendingQuestion, contextKey, demo]);
   useEffect(() => {
-    if (pendingQuestion && history.at(-1)?.request_id !== pendingQuestion.previousLastId &&
-        history.at(-1)?.question === pendingQuestion.text) setPendingQuestion(null);
+    if (pendingQuestion && history.some((turn) => turn.request_id === pendingQuestion.requestId)) setPendingQuestion(null);
   }, [history, pendingQuestion]);
   const turns: CopilotTurn[] = history.length
     ? history
@@ -1013,7 +1014,7 @@ function CopilotPanel({
       : latest
         ? [{ request_id: "legacy", question: "", response: latest }]
         : [];
-  const optimistic = pendingQuestion && (history.at(-1)?.request_id ?? null) === pendingQuestion.previousLastId
+  const optimistic = pendingQuestion && !history.some((turn) => turn.request_id === pendingQuestion.requestId)
     ? pendingQuestion.text : null;
   const previewStates: SelectOption[] = [
     { value: "idle", label: "Aguardando pergunta" },
@@ -1055,8 +1056,9 @@ function CopilotPanel({
     const text = question.trim();
     if (!text || !snapshot || busy) return;
     if (demo) setPreviewMessages((current) => [...current, text]);
-    else setPendingQuestion({ text, previousLastId: history.at(-1)?.request_id ?? null });
-    onEvent("ask_copilot", { question: text, selected_region_id: selected });
+    const requestId = globalThis.crypto?.randomUUID?.() ?? `copilot-${Date.now()}`;
+    if (!demo) setPendingQuestion({ text, requestId, selectedRegion: selected });
+    onEvent("ask_copilot", { question: text, selected_region_id: selected, request_id: requestId });
     setQuestion("");
   };
 

@@ -152,10 +152,15 @@ def handle_event(event,snapshot,ctx):
             if state not in ('approved','open','pending'):return False
             note['status']={'approved':'Revisado','open':'Em aberto','pending':'Pendente'}[state]
         return True
-    if kind=='ask_copilot':
+    if kind in ('ask_copilot','poll_copilot'):
         question=payload.get('question')
+        if kind=='poll_copilot' and question is None:return False
         if not isinstance(question,str) or not question.strip() or len(question)>1000:return False
         if region and region not in candidates:return False
+        request_id=payload.get('request_id') or event_id
+        if not isinstance(request_id,str) or not request_id or len(request_id)>100:return False
+        history=st.session_state.setdefault('premium_copilot_history',{}).setdefault(snapshot['analysis_id'],[])
+        if any(item['request_id']==request_id for item in history):return False
         jobs=st.session_state.setdefault('premium_copilot_jobs',{})
         if snapshot['analysis_id'] in jobs:return False
         selected=candidates[region]['region_id'] if region else None
@@ -163,17 +168,14 @@ def handle_event(event,snapshot,ctx):
         provider=identity['provider'].casefold()
         key_name='GROQ_API_KEY' if provider=='groq' else 'GEMINI_API_KEY'
         api_key=_setting(key_name,'') if identity['external_allowed'] else ''
-        history=st.session_state.setdefault('premium_copilot_history',{}).setdefault(snapshot['analysis_id'],[])
-        history.append({'request_id':event_id,'question':question.strip(),'response':None,'error':None})
+        history.append({'request_id':request_id,'question':question.strip(),'response':None,'error':None})
         del history[:-8]
         jobs[snapshot['analysis_id']]={
-            'request_id':event_id,
+            'request_id':request_id,
             'future':COPILOT_EXECUTOR.submit(copilot_answer,snapshot,question.strip(),selected,
                                              api_key,identity['model'],None,provider),
         }
         return True
-    if kind=='poll_copilot':
-        return False
     if kind=='include_copilot_in_report':
         request_id=payload.get('request_id')
         history=st.session_state.get('premium_copilot_history',{}).get(snapshot['analysis_id'],[])

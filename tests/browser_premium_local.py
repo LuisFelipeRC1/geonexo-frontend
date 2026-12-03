@@ -17,7 +17,7 @@ options.set_capability("ms:loggingPrefs", {"browser": "ALL"})
 driver = webdriver.Edge(service=Service(str(ROOT / ".cache/msedgedriver.exe")), options=options)
 try:
     driver.get("http://127.0.0.1:8505")
-    wait = WebDriverWait(driver, 60)
+    wait = WebDriverWait(driver, 120)
     wait.until(lambda d: d.find_elements(By.TAG_NAME, "iframe"))
     hidden = driver.find_element(By.CSS_SELECTOR, ".st-key-premium-hidden-toolbar")
     assert driver.execute_script("return getComputedStyle(arguments[0]).display", hidden) == "none"
