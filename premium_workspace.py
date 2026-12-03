@@ -27,19 +27,33 @@ def _report_dialog(snapshot,ctx):
 
 @st.dialog('Prévia cilíndrica 3D · geometria esquemática',width='large')
 def _cylinder_dialog(snapshot):
+    st.markdown('''<div style="padding:14px 17px;border:1px solid #c8dfd3;border-radius:10px;background:linear-gradient(110deg,#eaf4ee,#f7faf8);color:#183b32">
+      <div style="font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#36735a">GeoNexo · visualização espacial</div>
+      <div style="font-size:20px;font-weight:700;margin:5px 0">Prévia cilíndrica 3D</div>
+      <div style="font-size:13px;line-height:1.5">Medições reais do intervalo e estimativas aceitas sobre uma parede de poço esquemática. Explore as regiões em aberto, o sinal de risco e os alertas existentes.</div>
+    </div>''',unsafe_allow_html=True)
     st.caption('Raio normalizado = 1. A altura foi ajustada apenas para visualização; o eixo vertical representa linhas do recorte e a volta do cilindro representa índices de amostra. Não são dimensões físicas, ângulos medidos, orientação ou estruturas geológicas.')
     layer=st.radio('Camada',LAYERS,horizontal=True,key='premium-cylinder-layer-'+snapshot['analysis_id'])
-    alerts=st.checkbox('Mostrar alertas numerados',value=True,key='premium-cylinder-alerts-'+snapshot['analysis_id'])
-    st.plotly_chart(build_cylinder_figure(snapshot,layer,alerts),use_container_width=True,
-                    config={'scrollZoom':True,'displaylogo':False})
+    left,right=st.columns([3,1])
+    with left:
+        alerts=st.checkbox('Mostrar alertas numerados',value=True,key='premium-cylinder-alerts-'+snapshot['analysis_id'])
+    with right:
+        if st.button('Restaurar visão',key='premium-cylinder-reset'):
+            st.session_state['premium_cylinder_camera_reset']=st.session_state.get('premium_cylinder_camera_reset',0)+1
+    figure=build_cylinder_figure(snapshot,layer,alerts)
+    figure.update_layout(height=590)
+    st.plotly_chart(figure,use_container_width=True,
+                    key=f"premium-cylinder-chart-{snapshot['analysis_id']}-{st.session_state.get('premium_cylinder_camera_reset',0)}",
+                    config={'scrollZoom':True,'displaylogo':False,'displayModeBar':True,
+                            'toImageButtonOptions':{'format':'png','filename':'geonexo-cilindro-3d','scale':2}})
     if layer=='Regiões reconstruídas':
         st.caption('Azul: estimativas aceitas; amarelo: posições mantidas em aberto. As medições originais permanecem preservadas.')
     elif layer=='Incerteza do modelo':
         st.caption('A cor nas lacunas representa risk_db, erro absoluto esperado em dB. Não é probabilidade de erro.')
     else:
         st.caption('Textura: valores acústicos do intervalo, com medições originais e somente estimativas aceitas. Lacunas em aberto permanecem sem valor.')
-    st.caption('Arraste para girar; use a roda do mouse para aproximar ou afastar. Alertas são os candidatos existentes da análise, sem diagnóstico automático.')
-    if st.button('Voltar às três telas',key='premium-cylinder-close'):
+    st.info('Leitura da visualização: a superfície representa a parede do poço em projeção esquemática. Arraste para girar, use a roda para aproximar e a barra do gráfico para exportar PNG. As cores indicam valores acústicos ou risco conforme a camada. Alertas são candidatos à revisão, sem diagnóstico automático.')
+    if st.button('Voltar à visão 2D',key='premium-cylinder-close'):
         st.rerun()
 
 

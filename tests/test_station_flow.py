@@ -14,6 +14,8 @@ def fake_well(wid,natural=False):
 
 
 def start(monkeypatch):
+    # These tests exercise the explicit classic/v1 rollback path.
+    monkeypatch.setenv('GEONEXO_PREMIUM','0')
     monkeypatch.setattr(mvp_workspace,'cached_well',fake_well)
     def forbidden():raise AssertionError('No model must load during complete or unprocessed inspection')
     monkeypatch.setattr(mvp_workspace,'active_model',forbidden)

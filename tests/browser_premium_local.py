@@ -70,7 +70,8 @@ try:
     wait.until(lambda _: active_frame("AMP09"))
     assert "AMP09" in driver.find_element(By.CSS_SELECTOR, ".app-shell").text
     try:
-        WebDriverWait(driver, 20).until(lambda d: active_frame("AMP09") and len(d.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 4)
+        # A fresh container downloads the public WAID recut on first access.
+        WebDriverWait(driver, 90).until(lambda d: active_frame("AMP09") and len(d.find_elements(By.CSS_SELECTOR, ".acoustic-image img")) >= 4)
     except Exception:
         print("natural state:", repr(driver.find_element(By.CSS_SELECTOR, ".app-shell").text[:1200]))
         print("natural images available:", len(driver.find_elements(By.CSS_SELECTOR, ".acoustic-image img")))

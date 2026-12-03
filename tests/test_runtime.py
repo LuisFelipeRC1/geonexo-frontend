@@ -1,4 +1,5 @@
 from geonexo_frontend import load_demo_catalog, resolve_model_config
+import runtime
 
 
 def test_model_config_defaults_to_the_requested_public_repository():
@@ -14,6 +15,16 @@ def test_model_config_reads_streamlit_secrets_and_environment():
         {"GEONEXO_MODEL_REVISION": "release-v2"},
     )
     assert (repo_id, revision, token) == ("owner/model", "release-v2", "secret")
+
+
+def test_public_v2_pin_and_explicit_v1_rollback(monkeypatch):
+    for key in ('GEONEXO_MODEL_REPO_ID','GEONEXO_MODEL_REVISION','GEONEXO_MODEL_FILENAME','GEONEXO_MODEL_PATH'):
+        monkeypatch.delenv(key,raising=False)
+    repo,revision,_,filename,path=runtime.model_config()
+    assert (repo,revision,filename,path)==(
+        'LuisFelipeRC/geonexo-models',runtime.V2_REVISION,'geonexo_unet_v2.pt',None)
+    monkeypatch.setenv('GEONEXO_MODEL_FILENAME','geonexo_cnn_v1.pt')
+    assert runtime.model_config()[1:4]==('main',None,'geonexo_cnn_v1.pt')
 
 
 def test_catalog_uses_backend_waid_parser_and_isolates_wells(monkeypatch, tmp_path):

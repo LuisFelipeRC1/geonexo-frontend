@@ -1247,6 +1247,67 @@ nav a.active {
   min-width: 70px;
   background: var(--card);
 }
+.view-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid color-mix(in oklch, var(--primary) 25%, var(--border));
+  border-radius: 8px;
+  background: var(--muted);
+}
+.view-mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-mode-switch button:hover,
+.view-mode-switch button:focus-visible { color: var(--primary); outline-color: var(--primary); }
+.view-mode-switch .view-mode-active {
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 1px 4px rgba(13, 57, 45, .12);
+  cursor: default;
+}
+.view-mode-switch svg { width: 13px; height: 13px; }
+.cylinder-invitation {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 15px;
+  padding: 16px 19px;
+  border: 1px solid color-mix(in oklch, var(--primary) 22%, var(--border));
+  border-radius: 9px;
+  background: linear-gradient(110deg, #eef6f2, #f7faf8 68%, #e6f1ed);
+  color: var(--foreground);
+}
+.cylinder-invitation-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  border-radius: 8px;
+  background: #d7eae1;
+  color: var(--primary);
+}
+.cylinder-invitation-icon svg { width: 18px; height: 18px; }
+.cylinder-invitation strong { font-size: 12px; }
+.cylinder-invitation p { margin-top: 4px; font-size: 10px; line-height: 1.5; color: var(--muted-foreground); }
+.cylinder-invitation > span { margin-left: auto; white-space: nowrap; font-size: 9px; color: var(--primary); }
+@media (max-width: 800px) {
+  .cylinder-invitation { align-items: flex-start; }
+  .cylinder-invitation > span { display: none; }
+}
 .science-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

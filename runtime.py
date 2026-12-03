@@ -8,6 +8,7 @@ from geonexo_frontend import load_demo_catalog, resolve_model_config
 
 APP_CACHE=Path(__file__).resolve().parent/'.cache'
 os.environ.setdefault('HF_HOME',str(APP_CACHE/'huggingface'))
+V2_REVISION='d6bc009d92e2ecd4c0bc56b7123838268954cfc1'
 
 @st.cache_resource(show_spinner=False)
 def cached_well(well_id,natural=False):
@@ -47,9 +48,13 @@ def model_config():
     try:secrets=dict(st.secrets)
     except StreamlitSecretNotFoundError:secrets={}
     repo,rev,token=resolve_model_config(secrets)
-    filename=secrets.get('GEONEXO_MODEL_FILENAME') or os.getenv('GEONEXO_MODEL_FILENAME','geonexo_cnn_v1.pt')
+    filename=secrets.get('GEONEXO_MODEL_FILENAME') or os.getenv('GEONEXO_MODEL_FILENAME','geonexo_unet_v2.pt')
     if filename not in ('geonexo_cnn_v1.pt','geonexo_unet_v2.pt'):
         raise ValueError('GEONEXO_MODEL_FILENAME inválido')
+    # A revision is pinned by default for v2; explicit secrets/env still allow
+    # a future compatible bundle or a controlled rollback to v1.
+    if not (secrets.get('GEONEXO_MODEL_REVISION') or os.getenv('GEONEXO_MODEL_REVISION')):
+        rev=V2_REVISION if filename=='geonexo_unet_v2.pt' else 'main'
     model_path=secrets.get('GEONEXO_MODEL_PATH') or os.getenv('GEONEXO_MODEL_PATH')
     return repo,st.session_state.get('model_revision',rev),token,filename,model_path
 

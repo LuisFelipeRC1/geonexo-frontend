@@ -1,14 +1,6 @@
 # Intervenções humanas indispensáveis
 
-## Consolidação do código — 02/12/2026
+Os PRs #26 e #27 já foram incorporados à `main` pelo operador. Os bundles v1 e v2 estão no Hugging Face; o v2 foi validado na revisão imutável `d6bc009d92e2ecd4c0bc56b7123838268954cfc1`. A configuração padrão do Streamlit ainda seleciona a interface clássica e o v1. Orçamento local: R$ 0,00.
 
-Os PRs #26 (Copilot) e #27 (integração premium/v2) foram incorporados à `main`, preservando os commits originais. Merge de integração: `f9185e913e2e16ecc483917f34f910889b024b64`. A interface Streamlit clássica e o modelo v1 permanecem como padrão; o merge não ativa o v2 nem a interface premium. O ambiente público pode receber automaticamente o código atualizado da main; a ativação premium/v2 e seu smoke test no Cloud continuam pendentes.
-
-## Pendências reais
-
-- **Direitos dos artefatos v2:** confirmar expressamente os direitos de distribuição dos pesos, metadados e métricas antes de qualquer upload ao Hugging Face. A credencial fine-grained já foi autenticada e teve o escopo de escrita restrito ao Model Repo verificado, conforme o relatório local. A licença comercial do código GeoNexo será decidida com a equipe.
-- **Publicação dos pesos:** após autorização, preservar v1, publicar os três artefatos v2, registrar revisão SHA imutável, validar download anônimo e inferência CPU sem montagem local e ajustar o pin.
-- **Ativação:** concluir a revisão visual/funcional do Docker integrado, decidir sobre o uso da prévia cilíndrica, preparar o bundle React estático para o Cloud e autorizar explicitamente a ativação premium/v2 no Streamlit. Manter o caminho de rollback v1. Não registrar credenciais no Git.
-- **Validação:** os testes locais e CI anteriores ao merge estão registrados em VALIDATION.md; conferir CI da main, rebuild limpo e smoke público antes da ativação. O protocolo amplo BOTOROSA-47 ainda não foi reproduzido integralmente de forma independente.
-
-Orçamento: R$ 0,00.
+- **Ativação pública:** após a revisão visual e funcional, autorizar expressamente a seleção da interface premium e do v2 no Streamlit. Decidir se a prévia cilíndrica permanece opcional ou vira um seletor 2D/3D. O v1 continuará disponível para rollback.
+- **Licença comercial do código:** antes de distribuição comercial, a equipe decidirá a licença do código GeoNexo. A licença CC BY 4.0 do WAID e dos pesos v2 não define a licença do produto.
