@@ -41,18 +41,20 @@ def component_snapshot(snapshot, ctx, saved, notes=None, copilot=None):
     if saved:
         lab=saved.get('lab')
         missing=~np.isfinite(original)
+        raw_image=_image(snapshot,snapshot.get('raw'))
         images.update(incomplete=_image(snapshot,original),
                       opencv=_image(snapshot,lab['baseline'] if lab else inpaint(original,missing)),
                       interpolation=_image(snapshot,lab.get('interpolation') if lab else interpolate_hv(original,missing)),
-                      model=_image(snapshot,snapshot.get('raw')),
-                      raw=_image(snapshot,snapshot.get('raw')),
+                      model=raw_image,
+                      raw=raw_image,
                       reviewed=_image(snapshot,snapshot['reconstruction'],overlay=True))
         signal=snapshot.get('signal')
         if signal is not None:
             finite=np.asarray(signal)[~np.isfinite(original)]
             upper=max(float(np.nanmax(finite)) if finite.size else 0.3,0.3)
             images['uncertainty']=_image(snapshot,np.where(~np.isfinite(original),signal,np.nan),limits=(0.,upper))
-        images['open']=_image(snapshot,np.where(snapshot['abstained_mask'],1.,np.nan),limits=(0.,1.))
+        if np.any(snapshot['abstained_mask']):
+            images['open']=_image(snapshot,np.where(snapshot['abstained_mask'],1.,np.nan),limits=(0.,1.))
     images['deviation']=_image(snapshot,snapshot.get('anomaly_score'),limits=(0.,1.))
     images={key:value for key,value in images.items() if value is not None}
     stats=snapshot['integrity']

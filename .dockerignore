@@ -7,6 +7,10 @@ __pycache__
 .env
 .env.local
 frontend_premium/node_modules
+frontend_premium/src/
+frontend_premium/component/
+tests/
+docs/screenshots/
 .streamlit/secrets.toml
 output/
 tmp/
