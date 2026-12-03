@@ -54,7 +54,7 @@ O código das três telas React já está na `main`. A ativação autorizada sel
 
 No premium, TATU-22 AMP00 abre com lacuna simulada em 240 linhas e comparação científica já processada em CPU. ANTILOPE-37 AMP09 carrega a lacuna natural e suas estimativas ao selecionar o arquivo. Imagem completa mostra apenas medição real; não cria reconstrução fictícia. O Copilot exibe o modelo científico e, separadamente, o provedor/modelo textual configurado (Groq no Docker local; Gemini permanece configurável), com síntese local quando a resposta externa não é validada.
 
-Na tela Reconstrução, **Visão 2D** é o padrão e **Visão 3D** abre a prévia cilíndrica Plotly da mesma análise. As camadas mostram textura acústica, posições reconstruídas/em aberto e `risk_db`, com alertas numerados existentes. O cilindro tem raio normalizado 1, altura visual ajustada e amostras distribuídas apenas para navegação; não representa dimensões, ângulos ou estruturas físicas. A prévia não cria uma quarta tela nem altera pesos, métricas ou inferência.
+Na tela Reconstrução, **Visão 2D** é o padrão e **Visão 3D** substitui a comparação 2D no mesmo painel, sem abrir diálogo. As camadas mostram textura acústica, posições reconstruídas/em aberto e `risk_db`, com alertas numerados existentes. Há controles de rotação, zoom, restauração e exportação acessíveis por teclado, além do retorno à visão 2D. O cilindro tem raio normalizado 1, altura visual ajustada e amostras distribuídas apenas para navegação; não representa dimensões, ângulos ou estruturas físicas. A prévia não cria uma quarta tela nem altera pesos, métricas ou inferência.
 
 Em Windows PowerShell, na raiz deste repositório:
 

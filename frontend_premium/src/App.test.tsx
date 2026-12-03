@@ -4,6 +4,8 @@ import { App } from "./App";
 import { demoSnapshot } from "./demoFixture";
 import type { AnalysisSnapshot } from "./contracts";
 
+vi.mock("./CylinderView", () => ({ CylinderView: () => <div data-testid="inline-cylinder" /> }));
+
 function openScreen(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
@@ -24,7 +26,7 @@ describe("premium frontend preview and contracts", () => {
     expect(screen.getByText(/openai\/gpt-oss-20b/)).toBeTruthy();
     expect(screen.getByText(/SEM IA DE TEXTO/)).toBeTruthy();
   });
-  it("offers an optional cylindrical preview for an active public v2 result without adding a screen", () => {
+  it("replaces the 2D comparison with an accessible inline 3D view", () => {
     const active: AnalysisSnapshot = {
       ...demoSnapshot,
       preferred_screen: "reconstruction",
@@ -34,10 +36,17 @@ describe("premium frontend preview and contracts", () => {
       risk_db: [[0.5]],
     };
     const send = vi.fn();
-    render(<App snapshot={active} mode="streamlit" onEvent={send} />);
-    expect(screen.getByRole("button", { name: "Visão 2D selecionada" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Prévia cilíndrica 3D" }));
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "open_cylinder_preview", analysis_id: active.analysis_id }));
+    const { rerender } = render(<App snapshot={active} mode="streamlit" onEvent={send} />);
+    expect(screen.getByRole("button", { name: "Visão 2D" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Visão 3D" }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "set_cylinder_view", analysis_id: active.analysis_id, payload: { view: "3d" } }));
+    rerender(<App snapshot={{ ...active, cylinder_preview: { figure: { data: [], layout: {} }, layer: "Textura acústica", alerts: true } }} mode="streamlit" onEvent={send} />);
+    expect(screen.getByTestId("inline-cylinder")).toBeTruthy();
+    expect(screen.queryByText("Reconstrução OpenCV")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Visão 3D" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Voltar à visão 2D/ }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "set_cylinder_view", payload: { view: "2d" } }));
     expect(screen.getAllByRole("button", { name: /Reconstrução|Incerteza|Produtividade/ }).length).toBeGreaterThanOrEqual(3);
   });
   it("navigates between the three screens without losing the selected candidate", () => {

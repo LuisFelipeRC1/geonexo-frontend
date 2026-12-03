@@ -152,3 +152,7 @@ O commit de otimização da ponte evita renderizar duas vezes o mesmo PNG bruto 
 ## Estado público — 2026-12-03
 
 Após autorização do operador e os PRs #28/#29, as três telas premium e o U-Net v2 estão ativos em `geonexo.streamlit.app`. Reconstrução abre em Visão 2D; o controle Visão 3D abre o diálogo Plotly da mesma análise com camadas de textura, reconstrução e risco, alertas numerados, comando de restaurar visão e exportação PNG pela barra do gráfico. O perfil `GEONEXO_MODEL_PROFILE=v2` fixa pesos e revisão HF; `v1` retorna ao modelo anterior, e `GEONEXO_PREMIUM=0` retorna também à interface clássica. A revisão pública observada e o teste de PDF/Copilot estão em `VALIDATION.md`.
+
+### Visualização 3D integrada à Reconstrução — 2026-12-03
+
+O seletor 2D/3D agora substitui as quatro imagens 2D por um painel 3D de largura total na mesma tela. Não abre modal nem cria uma quarta tela. O painel oferece camadas de textura, reconstrução e incerteza; alertas numerados opcionais; controles acessíveis por teclado para girar, aproximar, afastar, restaurar e exportar PNG; e retorno explícito ao 2D. O Python continua gerando a figura com as matrizes e máscaras da análise ativa. O módulo Plotly GL3D é carregado sob demanda somente após selecionar 3D; a geometria continua esquemática e sem interpretação física.

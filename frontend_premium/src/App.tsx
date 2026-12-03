@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { createUIEvent } from "./adapters";
+import { CylinderView } from "./CylinderView";
 import type {
   AnalysisMode,
   AnalysisImageKey,
@@ -666,6 +667,7 @@ function ScientificScreen({
   const canPreview3d = !uncertainty && !demo && Boolean(snapshot?.source_revision) &&
     Boolean(snapshot?.reconstruction_performed) && Boolean(snapshot?.risk_db) &&
     mode !== "complete" && !pendingReconstruction;
+  const cylinderPreview = canPreview3d ? snapshot?.cylinder_preview : undefined;
 
   return (
     <div className="page-container">
@@ -716,10 +718,10 @@ function ScientificScreen({
             <div>
               {canPreview3d && (
                 <div className="view-mode-switch" role="group" aria-label="Visualização da reconstrução">
-                  <button type="button" className="view-mode-active" aria-pressed="true" aria-label="Visão 2D selecionada">
+                  <button type="button" className={cylinderPreview ? "" : "view-mode-active"} aria-pressed={!cylinderPreview} aria-label="Visão 2D" onClick={() => onEvent("set_cylinder_view", { view: "2d" })}>
                     <ScanLine aria-hidden="true" /> Visão 2D
                   </button>
-                  <button type="button" aria-pressed="false" aria-label="Prévia cilíndrica 3D" onClick={() => onEvent("open_cylinder_preview", {})}>
+                  <button type="button" className={cylinderPreview ? "view-mode-active" : ""} aria-pressed={Boolean(cylinderPreview)} aria-label="Visão 3D" onClick={() => onEvent("set_cylinder_view", { view: "3d" })}>
                     <Layers3 aria-hidden="true" /> Visão 3D
                   </button>
                 </div>
@@ -757,7 +759,48 @@ function ScientificScreen({
               )}
             </div>
           </div>
-          <div className="science-grid">
+          {cylinderPreview ? (
+            <section className="cylinder-panel" aria-label="Prévia cilíndrica 3D">
+              <div className="cylinder-panel-header">
+                <div>
+                  <span className="cylinder-eyebrow">VISUALIZAÇÃO ESPACIAL · GEOMETRIA ESQUEMÁTICA</span>
+                  <h2>Prévia cilíndrica 3D</h2>
+                  <p>A mesma análise acústica em uma superfície que pode ser girada e aproximada.</p>
+                </div>
+                <button type="button" className="button button-outline" onClick={() => onEvent("set_cylinder_view", { view: "2d" })}>
+                  <ScanLine aria-hidden="true" /> Voltar à visão 2D
+                </button>
+              </div>
+              <div className="cylinder-panel-controls">
+                <fieldset className="cylinder-layers">
+                  <legend>Camada exibida</legend>
+                  {(["Textura acústica", "Regiões reconstruídas", "Incerteza do modelo"] as const).map((layer) => (
+                    <label key={layer} className={cylinderPreview.layer === layer ? "selected" : ""}>
+                      <input type="radio" name="cylinder-layer" checked={cylinderPreview.layer === layer}
+                        onChange={() => onEvent("set_cylinder_view", { view: "3d", layer, alerts: cylinderPreview.alerts })} />
+                      {layer}
+                    </label>
+                  ))}
+                </fieldset>
+                <label className="cylinder-alert-toggle">
+                  <input type="checkbox" checked={cylinderPreview.alerts}
+                    onChange={(event) => onEvent("set_cylinder_view", { view: "3d", layer: cylinderPreview.layer, alerts: event.target.checked })} />
+                  Mostrar alertas numerados
+                </label>
+              </div>
+              <CylinderView preview={cylinderPreview} />
+              <div className="cylinder-reading" id="cylinder-reading">
+                <strong>Como ler esta projeção</strong>
+                <p>{cylinderPreview.layer === "Regiões reconstruídas"
+                  ? "Azul: estimativas aceitas. Amarelo: posições mantidas em aberto. As medições originais permanecem preservadas."
+                  : cylinderPreview.layer === "Incerteza do modelo"
+                    ? "As cores nas lacunas representam risk_db, erro absoluto esperado em dB. Esse valor não é uma probabilidade."
+                    : "A textura mostra as medições originais e somente as estimativas aceitas. Lacunas em aberto continuam sem valor."}
+                </p>
+                <p>Raio normalizado = 1. A altura representa linhas do recorte e a volta representa índices de amostra. Não são dimensões físicas, ângulos medidos, orientação ou estruturas geológicas. Alertas são candidatos à revisão.</p>
+              </div>
+            </section>
+          ) : <div className="science-grid">
             {visibleCards.map((card, index) => {
               const isModelCard = card.image === "model";
               const isBaselineCard = card.image === "opencv";
@@ -850,13 +893,13 @@ function ScientificScreen({
                 </section>
               );
             })}
-          </div>
-          {canPreview3d && (
+          </div>}
+          {canPreview3d && !cylinderPreview && (
             <div className="cylinder-invitation">
               <div className="cylinder-invitation-icon"><Layers3 aria-hidden="true" /></div>
               <div>
                 <strong>Prévia cilíndrica 3D</strong>
-                <p>A mesma análise em uma projeção esquemática: medições, estimativas aceitas, regiões em aberto e alertas numerados. Use “Visão 3D” acima para girar e aproximar.</p>
+                <p>A mesma análise em uma projeção esquemática: medições, estimativas aceitas, regiões em aberto e alertas numerados. Selecione “Visão 3D” para explorar nesta tela.</p>
               </div>
               <span>Raio normalizado · sem dimensões físicas</span>
             </div>

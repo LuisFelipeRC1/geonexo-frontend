@@ -21,33 +21,36 @@ try:
     wait.until(lambda d: d.find_elements(By.TAG_NAME, 'iframe'))
     driver.switch_to.frame(driver.find_element(By.TAG_NAME, 'iframe'))
     wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "button[aria-label='Tipo de análise']"))
-    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "button[aria-label='Prévia cilíndrica 3D']"))
+    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "button[aria-label='Visão 3D']"))
     assert len(driver.find_elements(By.CSS_SELECTOR, "nav[aria-label='Telas principais'] button")) == 3
-    assert driver.find_element(By.CSS_SELECTOR, "button[aria-label='Visão 2D selecionada']").get_attribute('aria-pressed') == 'true'
-    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Prévia cilíndrica 3D']").click()
+    assert driver.find_element(By.CSS_SELECTOR, "button[aria-label='Visão 2D']").get_attribute('aria-pressed') == 'true'
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Visão 3D']").click()
     driver.switch_to.default_content()
-    dialog = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '[data-testid="stDialog"]'))
-    assert 'geometria esquemática' in dialog.text
-    assert 'Raio normalizado = 1' in dialog.text
-    wait.until(lambda d: dialog.find_elements(By.CSS_SELECTOR, '.js-plotly-plot'))
-    plot = dialog.find_element(By.CSS_SELECTOR, '.js-plotly-plot')
-    controls = driver.execute_script('return {orbit: arguments[0]._fullLayout?.scene?.dragmode, wheel: arguments[0]._context?.scrollZoom}', plot)
-    assert controls == {'orbit': 'orbit', 'wheel': True}, controls
-    print('cylinder: real 3D Plotly figure and schematic geometry labels')
-    driver.find_element(By.XPATH, "//*[contains(text(), 'Regiões reconstruídas')]").click()
-    dialog = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '[data-testid="stDialog"]'))
-    wait.until(lambda d: 'estimativas aceitas' in dialog.text)
-    driver.find_element(By.XPATH, "//*[contains(text(), 'Incerteza do modelo')]").click()
-    dialog = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '[data-testid="stDialog"]'))
-    wait.until(lambda d: 'risk_db' in dialog.text)
-    assert dialog.find_elements(By.CSS_SELECTOR, '.js-plotly-plot')
-    print('cylinder: reconstruction and risk layers accessible')
-    driver.save_screenshot(str(ROOT / 'docs/screenshots/frontend-premium/cylinder-preview.png'))
-    dialog.find_element(By.XPATH, ".//button[contains(., 'Voltar à visão 2D')]").click()
     wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, '[data-testid="stDialog"]'))
     driver.switch_to.frame(driver.find_element(By.TAG_NAME, 'iframe'))
+    panel = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '.cylinder-panel'))
+    assert 'geometria esquemática' in panel.text.lower()
+    assert 'Raio normalizado = 1' in panel.text
+    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, '.cylinder-panel .js-plotly-plot'))
+    assert not driver.find_elements(By.CSS_SELECTOR, '.science-grid')
+    plot = panel.find_element(By.CSS_SELECTOR, '.js-plotly-plot')
+    controls = driver.execute_script('return {orbit: arguments[0]._fullLayout?.scene?.dragmode, wheel: arguments[0]._context?.scrollZoom}', plot)
+    assert controls == {'orbit': 'orbit', 'wheel': True}, controls
+    assert driver.find_element(By.CSS_SELECTOR, "button[aria-label='Visão 3D']").get_attribute('aria-pressed') == 'true'
+    assert driver.find_element(By.CSS_SELECTOR, "button[aria-label='Girar 30 graus à esquerda']").is_enabled()
+    print('cylinder: inline real 3D figure, keyboard controls and schematic labels')
+    driver.find_element(By.XPATH, "//label[contains(., 'Regiões reconstruídas')]/input").click()
+    wait.until(lambda d: 'Azul: estimativas aceitas' in d.find_element(By.CSS_SELECTOR, '.cylinder-reading').text)
+    driver.find_element(By.XPATH, "//label[contains(., 'Incerteza do modelo')]/input").click()
+    wait.until(lambda d: 'risk_db' in d.find_element(By.CSS_SELECTOR, '.cylinder-reading').text)
+    assert driver.find_elements(By.CSS_SELECTOR, '.cylinder-panel .js-plotly-plot')
+    print('cylinder: reconstruction and risk layers accessible in the same screen')
+    driver.save_screenshot(str(ROOT / 'docs/screenshots/frontend-premium/cylinder-preview.png'))
+    driver.find_element(By.XPATH, "//button[contains(., 'Voltar à visão 2D')]").click()
+    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, '.science-grid'))
+    assert not driver.find_elements(By.CSS_SELECTOR, '.cylinder-panel')
     assert len(driver.find_elements(By.CSS_SELECTOR, "nav[aria-label='Telas principais'] button")) == 3
-    print('cylinder: closed without adding a fourth screen')
+    print('cylinder: returned to 2D without a fourth screen or dialog')
     errors = [entry for entry in driver.get_log('browser') if entry['level'] == 'SEVERE']
     assert not errors, errors
     print('cylinder: no severe browser errors')

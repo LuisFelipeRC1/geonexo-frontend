@@ -85,6 +85,12 @@ export type AnalysisImageKey =
   | "open"
   | "deviation";
 
+export interface CylinderPreview {
+  figure: { data: unknown[]; layout: Record<string, unknown> };
+  layer: "Textura acústica" | "Regiões reconstruídas" | "Incerteza do modelo";
+  alerts: boolean;
+}
+
 export interface AnalysisSnapshot {
   analysis_id: string;
   well_id: string;
@@ -116,6 +122,7 @@ export interface AnalysisSnapshot {
   abstained_mask?: unknown;
   signal?: unknown;
   risk_db?: unknown;
+  cylinder_preview?: CylinderPreview;
   risk_summary?: {
     mean_db?: number | null;
     max_db?: number | null;
@@ -151,7 +158,7 @@ export type UIEventType =
   | "select_interval"
   | "run_analysis"
   | "change_policy"
-  | "open_cylinder_preview"
+  | "set_cylinder_view"
   | "select_region"
   | "save_note"
   | "review_region"

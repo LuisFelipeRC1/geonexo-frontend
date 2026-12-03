@@ -1,6 +1,7 @@
 """Real Streamlit host for the premium component; Python remains the source of truth."""
 from __future__ import annotations
 
+import json
 import streamlit as st
 
 import mvp_workspace as core
@@ -23,38 +24,6 @@ def _import_dialog():
 @st.dialog('Relatório do intervalo')
 def _report_dialog(snapshot,ctx):
     core.report_dialog(snapshot,ctx)
-
-
-@st.dialog('Prévia cilíndrica 3D · geometria esquemática',width='large')
-def _cylinder_dialog(snapshot):
-    st.markdown('''<div style="padding:14px 17px;border:1px solid #c8dfd3;border-radius:10px;background:linear-gradient(110deg,#eaf4ee,#f7faf8);color:#183b32">
-      <div style="font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#36735a">GeoNexo · visualização espacial</div>
-      <div style="font-size:20px;font-weight:700;margin:5px 0">Prévia cilíndrica 3D</div>
-      <div style="font-size:13px;line-height:1.5">Medições reais do intervalo e estimativas aceitas sobre uma parede de poço esquemática. Explore as regiões em aberto, o sinal de risco e os alertas existentes.</div>
-    </div>''',unsafe_allow_html=True)
-    st.caption('Raio normalizado = 1. A altura foi ajustada apenas para visualização; o eixo vertical representa linhas do recorte e a volta do cilindro representa índices de amostra. Não são dimensões físicas, ângulos medidos, orientação ou estruturas geológicas.')
-    layer=st.radio('Camada',LAYERS,horizontal=True,key='premium-cylinder-layer-'+snapshot['analysis_id'])
-    left,right=st.columns([3,1])
-    with left:
-        alerts=st.checkbox('Mostrar alertas numerados',value=True,key='premium-cylinder-alerts-'+snapshot['analysis_id'])
-    with right:
-        if st.button('Restaurar visão',key='premium-cylinder-reset'):
-            st.session_state['premium_cylinder_camera_reset']=st.session_state.get('premium_cylinder_camera_reset',0)+1
-    figure=build_cylinder_figure(snapshot,layer,alerts)
-    figure.update_layout(height=590)
-    st.plotly_chart(figure,use_container_width=True,
-                    key=f"premium-cylinder-chart-{snapshot['analysis_id']}-{st.session_state.get('premium_cylinder_camera_reset',0)}",
-                    config={'scrollZoom':True,'displaylogo':False,'displayModeBar':True,
-                            'toImageButtonOptions':{'format':'png','filename':'geonexo-cilindro-3d','scale':2}})
-    if layer=='Regiões reconstruídas':
-        st.caption('Azul: estimativas aceitas; amarelo: posições mantidas em aberto. As medições originais permanecem preservadas.')
-    elif layer=='Incerteza do modelo':
-        st.caption('A cor nas lacunas representa risk_db, erro absoluto esperado em dB. Não é probabilidade de erro.')
-    else:
-        st.caption('Textura: valores acústicos do intervalo, com medições originais e somente estimativas aceitas. Lacunas em aberto permanecem sem valor.')
-    st.info('Leitura da visualização: a superfície representa a parede do poço em projeção esquemática. Arraste para girar, use a roda para aproximar e a barra do gráfico para exportar PNG. As cores indicam valores acústicos ou risco conforme a camada. Alertas são candidatos à revisão, sem diagnóstico automático.')
-    if st.button('Voltar à visão 2D',key='premium-cylinder-close'):
-        st.rerun()
 
 
 def _intervals(ctx):
@@ -124,10 +93,17 @@ def handle_event(event,snapshot,ctx):
             core._run_analysis(ctx)
         return True
     if not _valid_active(event,snapshot,ctx):return False
-    if kind=='open_cylinder_preview':
+    if kind=='set_cylinder_view':
         if snapshot.get('source_revision') is None or snapshot.get('risk_db') is None or not snapshot.get('reconstruction_performed'):
             return False
-        st.session_state['premium_cylinder_open']=snapshot['analysis_id']
+        view=payload.get('view')
+        if view not in ('2d','3d'):return False
+        layer=payload.get('layer','Textura acústica')
+        alerts=payload.get('alerts',True)
+        if layer not in LAYERS or not isinstance(alerts,bool):return False
+        st.session_state['premium_cylinder_view']={
+            'analysis_id':snapshot['analysis_id'],'view':view,'layer':layer,'alerts':alerts,
+        }
         return True
     if kind=='change_policy':
         policy=payload.get('policy_id')
@@ -195,6 +171,12 @@ def run():
     notes=st.session_state.setdefault('mvp_notes',{}).setdefault(ctx['key'],{})
     response=st.session_state.get('premium_copilot',{}).get(snapshot['analysis_id'])
     view=component_snapshot(snapshot,ctx,saved,notes,response)
+    cylinder=st.session_state.get('premium_cylinder_view')
+    if cylinder and cylinder['analysis_id']==snapshot['analysis_id'] and cylinder['view']=='3d':
+        figure=build_cylinder_figure(snapshot,cylinder['layer'],cylinder['alerts'])
+        view['cylinder_preview']={
+            'figure':json.loads(figure.to_json()),'layer':cylinder['layer'],'alerts':cylinder['alerts'],
+        }
     options=[*core.WELLS,*core._imports()]
     files={wid:core._source_options(wid) for wid in options}
     intervals={f"{ctx['wid']}|{ctx['source']}":_intervals(ctx)}
@@ -202,4 +184,3 @@ def run():
     if handle_event(event,snapshot,ctx):st.rerun()
     if st.session_state.get('premium_import_open'):_import_dialog()
     if st.session_state.get('mvp_report_open'):_report_dialog(snapshot,ctx)
-    if st.session_state.pop('premium_cylinder_open',None)==snapshot['analysis_id']:_cylinder_dialog(snapshot)
