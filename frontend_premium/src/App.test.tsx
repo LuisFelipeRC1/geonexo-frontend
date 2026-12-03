@@ -35,6 +35,7 @@ describe("premium frontend preview and contracts", () => {
     };
     const send = vi.fn();
     render(<App snapshot={active} mode="streamlit" onEvent={send} />);
+    expect(screen.getByRole("button", { name: "Visão 2D selecionada" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Prévia cilíndrica 3D" }));
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "open_cylinder_preview", analysis_id: active.analysis_id }));
     expect(screen.getAllByRole("button", { name: /Reconstrução|Incerteza|Produtividade/ }).length).toBeGreaterThanOrEqual(3);

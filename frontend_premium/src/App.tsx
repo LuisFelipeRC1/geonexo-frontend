@@ -663,6 +663,9 @@ function ScientificScreen({
     value: policy.id,
     label: policy.label,
   })) ?? [];
+  const canPreview3d = !uncertainty && !demo && Boolean(snapshot?.source_revision) &&
+    Boolean(snapshot?.reconstruction_performed) && Boolean(snapshot?.risk_db) &&
+    mode !== "complete" && !pendingReconstruction;
 
   return (
     <div className="page-container">
@@ -677,7 +680,7 @@ function ScientificScreen({
         subtitle={
           uncertainty
             ? "Evidências para uma revisão cientificamente responsável."
-            : "Compare medições, lacunas e estimativas recebidas do Python."
+            : "Compare a entrada, a reconstrução e a projeção espacial do intervalo."
         }
         tag={uncertainty ? "INCERTEZA" : "RECONSTRUÇÃO"}
       />
@@ -711,10 +714,15 @@ function ScientificScreen({
               Visualização sincronizada
             </span>
             <div>
-              {!demo && Boolean(snapshot.source_revision) && snapshot.reconstruction_performed && Boolean(snapshot.risk_db) && mode !== "complete" && !pendingReconstruction && (
-                <button type="button" className="button button-quiet" onClick={() => onEvent("open_cylinder_preview", {})}>
-                  <Layers3 aria-hidden="true" /> Prévia cilíndrica 3D
-                </button>
+              {canPreview3d && (
+                <div className="view-mode-switch" role="group" aria-label="Visualização da reconstrução">
+                  <button type="button" className="view-mode-active" aria-pressed="true" aria-label="Visão 2D selecionada">
+                    <ScanLine aria-hidden="true" /> Visão 2D
+                  </button>
+                  <button type="button" aria-pressed="false" aria-label="Prévia cilíndrica 3D" onClick={() => onEvent("open_cylinder_preview", {})}>
+                    <Layers3 aria-hidden="true" /> Visão 3D
+                  </button>
+                </div>
               )}
               {(
                 <label className="control-label">
@@ -843,6 +851,16 @@ function ScientificScreen({
               );
             })}
           </div>
+          {canPreview3d && (
+            <div className="cylinder-invitation">
+              <div className="cylinder-invitation-icon"><Layers3 aria-hidden="true" /></div>
+              <div>
+                <strong>Prévia cilíndrica 3D</strong>
+                <p>A mesma análise em uma projeção esquemática: medições, estimativas aceitas, regiões em aberto e alertas numerados. Use “Visão 3D” acima para girar e aproximar.</p>
+              </div>
+              <span>Raio normalizado · sem dimensões físicas</span>
+            </div>
+          )}
           {!referenceAvailable && mode !== "complete" && !pendingReconstruction && !noNaturalGap && (
             <div className="scientific-caveat">
               <Info aria-hidden="true" />

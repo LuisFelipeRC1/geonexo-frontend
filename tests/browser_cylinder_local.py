@@ -21,9 +21,10 @@ try:
     wait.until(lambda d: d.find_elements(By.TAG_NAME, 'iframe'))
     driver.switch_to.frame(driver.find_element(By.TAG_NAME, 'iframe'))
     wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "button[aria-label='Tipo de análise']"))
-    wait.until(lambda d: d.find_elements(By.XPATH, "//button[contains(., 'Prévia cilíndrica 3D')]"))
+    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, "button[aria-label='Prévia cilíndrica 3D']"))
     assert len(driver.find_elements(By.CSS_SELECTOR, "nav[aria-label='Telas principais'] button")) == 3
-    driver.find_element(By.XPATH, "//button[contains(., 'Prévia cilíndrica 3D')]").click()
+    assert driver.find_element(By.CSS_SELECTOR, "button[aria-label='Visão 2D selecionada']").get_attribute('aria-pressed') == 'true'
+    driver.find_element(By.CSS_SELECTOR, "button[aria-label='Prévia cilíndrica 3D']").click()
     driver.switch_to.default_content()
     dialog = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '[data-testid="stDialog"]'))
     assert 'geometria esquemática' in dialog.text
@@ -42,7 +43,7 @@ try:
     assert dialog.find_elements(By.CSS_SELECTOR, '.js-plotly-plot')
     print('cylinder: reconstruction and risk layers accessible')
     driver.save_screenshot(str(ROOT / 'docs/screenshots/frontend-premium/cylinder-preview.png'))
-    dialog.find_element(By.XPATH, ".//button[contains(., 'Voltar às três telas')]").click()
+    dialog.find_element(By.XPATH, ".//button[contains(., 'Voltar à visão 2D')]").click()
     wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, '[data-testid="stDialog"]'))
     driver.switch_to.frame(driver.find_element(By.TAG_NAME, 'iframe'))
     assert len(driver.find_elements(By.CSS_SELECTOR, "nav[aria-label='Telas principais'] button")) == 3
