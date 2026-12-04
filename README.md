@@ -52,7 +52,7 @@ docker build -t geonexo-frontend:local .
 docker run -d --name geonexo-frontend-local -p 127.0.0.1:8501:8501 geonexo-frontend:local
 ```
 
-Streamlit Community Cloud: `LuisFelipeRC1/geonexo-frontend`, branch `main`, entrada `app.py`. [Resultados e escopo dos testes](VALIDATION.md). A equipe ainda precisa definir a licença do código antes de distribuição comercial. [Intervenções humanas](PENDENCIAS_USUARIO.md).
+Streamlit Community Cloud: `LuisFelipeRC1/geonexo-frontend`, branch `main`, entrada `app.py`. [Resultados e escopo dos testes](VALIDATION.md). O código e a documentação originais deste repositório estão sob a [licença MIT](LICENSE). Dados WAID, pesos de modelos e dependências de terceiros mantêm suas próprias licenças; veja [fontes e atribuições](docs/DATA.md). [Intervenções humanas](PENDENCIAS_USUARIO.md).
 
 ## Integração premium/v2
 

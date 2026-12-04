@@ -11,6 +11,7 @@ RUN apt-get update \
     && rm -rf /tmp/wheels \
     && rm -rf /var/lib/apt/lists/*
 COPY *.py ./
+COPY LICENSE ./
 COPY .streamlit/config.toml .streamlit/config.toml
 COPY frontend_premium/dist/component/ frontend_premium/dist/component/
 COPY frontend_premium/streamlit_component/ frontend_premium/streamlit_component/

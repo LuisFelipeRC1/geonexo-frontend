@@ -24,7 +24,7 @@ ReportLab e Pillow geram PDF/PNG gratuitamente no processo; sem conversor pago o
 
 V1 preservado: campo receptivo 7×7, perda de textura, desempenho misto e sinal não calibrado. Métricas pós-política usam os mesmos pixels nos métodos; cobertura zero é não aplicável. Nenhum ajuste oportunista de sinal/limiar. Uma arquitetura futura exige carregador e pré-processamento compatíveis. A aplicação rejeita arquitetura desconhecida, identifica cada resultado por versão e oferece exportação reproduzível para futura comparação. Não existe segundo modelo compatível publicado para inventar comparativos.
 
-Sem alegação de economia, precisão operacional, certificação ou valor financeiro comprovado. Uso industrial privado, autenticação e histórico persistente exigem evolução própria. Licença do código ainda não definida; não confundir com CC BY 4.0 dos dados WAID.
+Sem alegação de economia, precisão operacional, certificação ou valor financeiro comprovado. Uso industrial privado, autenticação e histórico persistente exigem evolução própria. O código GeoNexo está sob [MIT](LICENSE); os dados WAID e os pesos publicados mantêm CC BY 4.0.
 
 Inspeções anotadas não são descartadas automaticamente pelo limite de seis snapshots. Exporte e use Gerenciar memória da sessão em Relatórios quando necessário. A proteção não substitui persistência: encerrar a sessão ainda pode perder dados.
 
