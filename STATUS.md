@@ -1,5 +1,7 @@
 # Status — ambiente operacional
 
+> Registro cronológico iniciado em 2026-12-01. Para o estado atual da `main` (interface premium, V2 e contrato de dados), leia [AI_CONTEXT.md](AI_CONTEXT.md) e [README.md](README.md); referências a branches e pendências abaixo pertencem às rodadas descritas.
+
 Atualizado em 2026-12-01. Desenvolvimento na branch `feat/professional-workspace`; motor parceiro em `feat/inspection-workflow`, PR backend #14 integrado após CI.
 
 Implementados P0: design consistente, sete módulos funcionais, central de operações com escopo auditado, acervo pesquisável, estação com integridade e camadas, revisão categorizada. Implementados P1: notas/situações de sessão, PDF, CSV, JSON, NPZ, PNG, snapshots por revisão e validação científica reorganizada.

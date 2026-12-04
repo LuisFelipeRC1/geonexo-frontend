@@ -1,5 +1,7 @@
 # Roteiro da demonstração
 
+> Este é um caso didático histórico da CNN V1 (64 linhas). A aplicação premium pública usa o U-Net V2 e inicia com 240 linhas; veja [AI_CONTEXT.md](AI_CONTEXT.md) para o fluxo atual. Não reutilize os números abaixo como métricas do V2.
+
 Abra **Demonstração guiada**. O caso usa TATU-22, primeira linha 0, 64 × 180 amostras, máscara Blocos, fração solicitada 18%, semente 7. A fração real é 18,27% (2.105 pixels); blocos podem exceder o alvo. TATU-22 foi usado no treinamento: este é um exemplo didático, não teste independente.
 
 1. Explique a imagem: parede cilíndrica do poço aberta, profundidade vertical, posição amostrada horizontal, cor = atenuação acústica em dB.

@@ -1,5 +1,7 @@
 # Plano — evolução operacional
 
+> Este plano registra marcos históricos. O fluxo implementado hoje e as responsabilidades de cada repositório estão em [AI_CONTEXT.md](AI_CONTEXT.md); confirme tarefas novas no código e nas issues abertas.
+
 ## P0
 
 - [x] Baseline de 38 testes preservado; branches específicas nos dois repositórios.

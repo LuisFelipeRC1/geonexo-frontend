@@ -1,8 +1,10 @@
 # Frontend premium — integração local
 
+> Este documento preserva a sequência da integração e algumas configurações locais da época. Para o estado atual da `main`, leia [AI_CONTEXT.md](../AI_CONTEXT.md) e [README.md](../README.md): o premium é padrão, o V2 público está fixado e a prévia 3D é inline na Reconstrução.
+
 ## Status
 
-O React de `frontend_premium/` foi originado da branch `feat/copilot-insights` e integrado ao Streamlit na branch `integration/premium-v2`. `GEONEXO_PREMIUM=1` ativa o componente real; sem essa variável, o workspace Streamlit anterior permanece disponível. A prévia Vite ainda usa apenas fixtures identificadas.
+O React de `frontend_premium/` foi originado da branch `feat/copilot-insights` e integrado ao Streamlit na branch `integration/premium-v2`. O componente premium é o padrão da `main`; `GEONEXO_PREMIUM=0` seleciona o workspace Streamlit clássico. A prévia Vite usa fixtures identificadas, enquanto o Streamlit integrado recebe dados reais do motor.
 
 - Integração local: <http://127.0.0.1:8505> (frontend) e <http://127.0.0.1:8005> (API de verificação).
 - A aplicação e o backend anteriores nas portas 8503 e 8003 continuam independentes.
