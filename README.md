@@ -41,6 +41,8 @@ streamlit run app.py
 
 Para executar a suíte local, instale também as dependências de desenvolvimento (PDF e pytest):
 
+Em instalação limpa, o commit `geonexo-engine` apontado em `requirements.txt` exige acesso de leitura ao repositório backend, privado em 2026-12-04. O CI do frontend falhou sem essa permissão; veja [PENDENCIAS_USUARIO.md](PENDENCIAS_USUARIO.md). Não coloque credenciais no arquivo de dependências.
+
 ```powershell
 python -m pip install -r requirements-dev.txt
 python -m pytest -q

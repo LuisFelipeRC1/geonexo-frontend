@@ -8,6 +8,8 @@ GeoNexo ajuda a inspecionar imagens acústicas de poços. A interface pública e
 
 O perfil padrão é `GEONEXO_MODEL_PROFILE=v2`. [runtime.py](runtime.py) fixa o U-Net v2 (`geonexo_unet_v2.pt`) na revisão Hugging Face `d6bc009d92e2ecd4c0bc56b7123838268954cfc1`. A inferência PyTorch roda em CPU **no processo Streamlit**, usando o pacote `geonexo-engine` instalado pelo commit exato declarado em [requirements.txt](requirements.txt). O Hugging Face fornece os artefatos e o cache; não executa a inferência. O FastAPI do backend é opcional para uso local e não é chamado pela aplicação pública. `GEONEXO_MODEL_PROFILE=v1` seleciona o V1; `GEONEXO_PREMIUM=0` restaura também a interface clássica. Para outro bundle compatível, o perfil `custom` exige arquivo e revisão explícitos. Não mude o pin do motor ou do modelo sem validar contrato, resultados e rollback.
 
+**Acesso ao motor em 2026-12-04:** `LuisFelipeRC1/geonexo-backend` está privado. Uma instalação limpa do frontend pelo GitHub Actions falhou ao clonar o commit do motor (`could not read Username`); uma publicação nova no Streamlit também precisa de acesso de leitura para instalar essa dependência. Colaboradores e assistentes externos precisam de permissão no backend. A decisão de acesso/visibilidade está em [PENDENCIAS_USUARIO.md](PENDENCIAS_USUARIO.md). Não comite token nem inclua credencial na URL de `requirements.txt`.
+
 ## Onde cada responsabilidade vive
 
 | Arquivo | Papel |
